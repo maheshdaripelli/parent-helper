@@ -337,7 +337,7 @@ public final class MainActivity extends Activity {
             File dir=new File(getCacheDir(),"shared_photos");if(!dir.exists()&&!dir.mkdirs())throw new IOException();
             File file=new File(dir,"photo-"+System.currentTimeMillis()+".jpg");
             try(FileOutputStream out=new FileOutputStream(file)){out.write(photos.get(selectedPhoto));}
-            Uri uri=FileProvider.getUriForFile(this,"com.parenthelper.poc.files",file);
+            Uri uri=FileProvider.getUriForFile(this,getPackageName()+".files",file);
             Intent i=new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM,uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             i.setClipData(ClipData.newUri(getContentResolver(),"Shared photo",uri));

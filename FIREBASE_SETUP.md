@@ -9,7 +9,7 @@ Do not distribute a preview APK as a notification-enabled build.
 1. Create a dedicated Firebase project on the Spark plan if available. Enable
    Cloud Messaging and Firestore (Native mode, production/locked rules). Keep the
    project separate from unrelated applications. Register Android app package
-   `com.parenthelper.poc`. Firebase's Android client config is called
+   `com.parent.helper.app`. Firebase's Android client config is called
    `google-services.json`. The app contains no Firebase Admin secret.
 2. In Firestore, deny direct client reads and writes. The relay exclusively uses
    authenticated Admin SDK operations; clients call the HTTPS API. Example rules:
@@ -120,3 +120,7 @@ existing, dedicated Realtime Database instead.
   option. Changing stores later requires new device enrollment and pairing.
 - Local tests simulate RTDB responses; real credentials, permissions, push
   delivery and physical-device behavior still require live verification.
+
+V2 uses the Firebase-registered application ID `com.parent.helper.app`. It
+is a separate Android installation from V1 (`com.parenthelper.poc`); pair
+V2 devices fresh. The Java source namespace is unchanged.

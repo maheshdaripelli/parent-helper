@@ -20,7 +20,7 @@
         <service android:name=".ScreenShareService" android:exported="false"
             android:foregroundServiceType="mediaProjection" android:stopWithTask="true"/>
         <provider android:name="androidx.core.content.FileProvider"
-            android:authorities="com.parenthelper.poc.files"
+            android:authorities="${applicationId}.files"
             android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/>
         </provider>

@@ -32,7 +32,11 @@ jobs:
         run: |
           if [ -n "$FIREBASE_ANDROID_CONFIG" ]; then
             printf '%s' "$FIREBASE_ANDROID_CONFIG" > android/app/google-services.json
+            python -c 'import json; d=json.load(open("android/app/google-services.json")); assert any(c.get("client_info",{}).get("android_client_info",{}).get("package_name")=="com.parent.helper.app" for c in d.get("client",[])), "Firebase config package mismatch"'
+            echo "FIREBASE_CONFIGURED=true" >> "$GITHUB_ENV"
+            echo "Firebase Android client configuration matches package com.parent.helper.app."
           else
+            echo "FIREBASE_CONFIGURED=false" >> "$GITHUB_ENV"
             echo "No Firebase Android config: compiling a preview with family notifications disabled."
           fi
       - name: Test relay
@@ -47,6 +51,8 @@ jobs:
           mkdir -p dist
           cp android/app/build/outputs/apk/debug/app-debug.apk dist/ParentHelper-POC.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/ParentHelper-POC.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/ParentHelper-POC.apk | grep "package: name='com.parent.helper.app'"
+          printf 'package=com.parent.helper.app\nfirebase_configured=%s\n' "$FIREBASE_CONFIGURED" > dist/BUILD_INFO.txt
           (cd dist && sha256sum ParentHelper-POC.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
