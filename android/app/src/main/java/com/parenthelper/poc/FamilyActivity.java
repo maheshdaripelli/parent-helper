@@ -246,7 +246,7 @@ public final class FamilyActivity extends Activity {
                 add(c,centered("♡",54,GREEN,true),0);
                 add(c,centered(r.optString("helper_name"),30,INK,true),2);
                 add(c,centered(t("Wants to help you"),21,INK,true),2);
-                add(c,centered(t("Allow a 20-minute help session? Nothing is shared until you choose to share photos or your screen."),16,MUTED,false),14);
+                add(c,centered(t("Allow help for up to 60 minutes? Nothing is shared until you choose to share photos or your screen."),16,MUTED,false),14);
                 add(c,decision("✓",t("Allow"),true,()->task(t("Opening your help session…"),()->FamilyApi.call(this,"/requests/"+id+"/allow",new JSONObject()),x->openSession(true,x))),22);
                 add(c,decision("✕",t("Decline"),false,()->operation("/requests/"+id+"/decline",new JSONObject(),t("Request declined."))),12);
                 add(body,c,10);
@@ -324,6 +324,12 @@ public final class FamilyActivity extends Activity {
             }
             add(body,pairing,10);
         }
+        LinearLayout remote=card();
+        add(remote,text(t("Attended remote support"),21,INK,true),0);
+        add(remote,text(t(parent?"Open QuickSupport for a separate, locally approved support session.":"Open TeamViewer to start a separate support session. The other person must approve it."),16,MUTED,false),8);
+        add(remote,button(parent?t("Open QuickSupport"):t("Open TeamViewer"),true,()->AttendedSupport.open(this,parent)),12);
+        add(remote,text(t("This is a separate app. End remote support inside that app."),14,MUTED,false),8);
+        if(outgoing.isEmpty())add(body,remote,12);
         add(body,button(t("Refresh"),false,()->refresh(true)),10);
         add(body,text(t("Paired devices can send help requests only. No unattended access or automatic sharing."),14,MUTED,false),12);
     }

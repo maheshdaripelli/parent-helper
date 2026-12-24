@@ -214,6 +214,24 @@ final class Language {
         TELUGU.put("Enter code instead", "కోడ్ నమోదు చేయండి");
         TELUGU.put("Family pairing request", "కుటుంబ ఫోన్ జత చేసే అభ్యర్థన");
         TELUGU.put("Tap to review a pairing request.", "జత చేసే అభ్యర్థన చూడటానికి నొక్కండి.");
+        TELUGU.put("Allow help for up to 60 minutes? Nothing is shared until you choose to share photos or your screen.", "60 నిమిషాల వరకు సహాయానికి అనుమతి ఇవ్వాలా? మీరు ఫోటోలు లేదా స్క్రీన్‌ను పంచుకునే వరకు ఏదీ షేర్ కాదు.");
+        TELUGU.put("Allow help for up to 60 minutes", "60 నిమిషాల వరకు సహాయానికి అనుమతి");
+        TELUGU.put("Only approve if you know the person who entered your code. The session lasts up to 60 minutes with both updated apps. Nothing is shared until you choose it.", "మీ కోడ్ నమోదు చేసిన వ్యక్తి మీకు తెలిస్తేనే అనుమతించండి. రెండు ఫోన్లలో కొత్త యాప్ ఉంటే 60 నిమిషాల వరకు సహాయం పొందవచ్చు. మీరు ఎంచుకునే వరకు ఏదీ షేర్ కాదు.");
+        TELUGU.put("Allow another 60 minutes", "మరో 60 నిమిషాలకు అనుమతి");
+        TELUGU.put("Continue help for another 60 minutes?", "మరో 60 నిమిషాలు సహాయం కొనసాగించాలా?");
+        TELUGU.put("Only continue if you still want help. You or your helper can stop at any time.", "మీకు ఇంకా సహాయం కావాలంటేనే కొనసాగించండి. మీరు లేదా సహాయకుడు ఎప్పుడైనా ఆపవచ్చు.");
+        TELUGU.put("Renewing help session…", "సహాయ సమయం పొడిగిస్తున్నాం…");
+        TELUGU.put("Help session approved for up to 60 minutes.", "60 నిమిషాల వరకు సహాయానికి అనుమతి ఇచ్చారు.");
+        TELUGU.put("Help session renewed for 60 minutes.", "సహాయం మరో 60 నిమిషాలకు పొడిగించబడింది.");
+        TELUGU.put("Renewal is only available near the end of the session.", "సహాయ సమయం ముగిసే ముందు మాత్రమే పొడిగించవచ్చు.");
+        TELUGU.put("%s remaining • end anytime", "మిగిలిన సమయం %s • ఎప్పుడైనా ముగించవచ్చు");
+        TELUGU.put("Attended remote support", "అనుమతితో రిమోట్ సహాయం");
+        TELUGU.put("Open QuickSupport for a separate, locally approved support session.", "ప్రత్యేక సహాయ సెషన్ కోసం QuickSupport తెరవండి. మీ ఫోన్‌లో అనుమతి ఇవ్వాలి.");
+        TELUGU.put("Open TeamViewer to start a separate support session. The other person must approve it.", "ప్రత్యేక సహాయం కోసం TeamViewer తెరవండి. కుటుంబ సభ్యుడు అనుమతి ఇవ్వాలి.");
+        TELUGU.put("Open QuickSupport", "QuickSupport తెరవండి");
+        TELUGU.put("Open TeamViewer", "TeamViewer తెరవండి");
+        TELUGU.put("Open Google Play to install the support app.", "సహాయ యాప్‌ను ఇన్‌స్టాల్ చేయడానికి Google Play తెరవండి.");
+        TELUGU.put("This is a separate app. End remote support inside that app.", "ఇది ప్రత్యేక యాప్. సహాయం ముగించడానికి ఆ యాప్‌లోనే ఆపండి.");
     }
     private Language(){}
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("app_preferences",Context.MODE_PRIVATE);}

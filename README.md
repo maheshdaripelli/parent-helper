@@ -53,3 +53,9 @@ and `PARENTHELPER_FIREBASE_DATABASE_URL` in FIREBASE_SETUP.md.
 - The parent sees a pairing review notification when delivery succeeds, and a big green Confirm or red Decline screen. If FCM is unavailable, open the parent's app to review. The helper never receives a persistent link before the parent confirms. Declining invalidates the invite.
 - After pairing, choose the named device and request help. The parent receives a review notification and can allow or decline a bounded 20-minute session. Actual screen sharing remains view-only and requires a separate Android system consent; photos must be explicitly chosen locally. No remote touch control, PIN collection, unattended access, or other automatic data access.
 - Camera use is only for the helper's explicit QR scan; no scans are saved. Initial setup is easiest with both phones present. Physical-phone verification remains necessary.
+
+## V4 preview — longer consent-based sessions and attended support launch
+
+- Both phones must use V4 to negotiate a 60-minute ParentHelper session. Earlier APKs retain the 20-minute limit. During the final 10 minutes, the family member can explicitly approve another 60 minutes; the helper cannot renew. Both can stop immediately. Disconnect, screen lock and Android permission requirements remain unchanged.
+- The family home has an explicit button to open the official TeamViewer QuickSupport app (family member) or TeamViewer Remote Control app (helper). This is a separate attended workflow, not an automatic connection or remote-control implementation in ParentHelper. Install and operate the third-party apps according to the vendor's own terms and consent prompts; their availability and device support may differ by phone. Ending ParentHelper does not end a separate TeamViewer session; close it within TeamViewer.
+- No arbitrary remote app launches, touch events, camera capture, or commands are added to the relay.

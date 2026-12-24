@@ -29,7 +29,7 @@ public final class MainActivity extends Activity {
     }
     static volatile FamilyJoin handoff;
     private boolean familySession;
-    private Button familyHome,languageButton;
+    private Button familyHome,languageButton,renew;
     private LinearLayout config;
     private boolean redirected;
     private final int INK=Color.rgb(28,49,44), MUTED=Color.rgb(86,112,102),
@@ -103,6 +103,16 @@ public final class MainActivity extends Activity {
         add(live,status,0);add(live,detail,6);
         connectionLabel=text("",13,MUTED,false);add(live,connectionLabel,5);
         add(root,live,18);
+        stop=button("✕  "+t("End help session"),Color.rgb(161,54,44),WHITE);add(root,stop,10);
+        renew=primary("✓  "+t("Allow another 60 minutes"));add(root,renew,8);
+        renew.setOnClickListener(v->{
+            SessionClient s=current;
+            if(s!=null&&s.canRenew())new AlertDialog.Builder(this)
+                .setTitle(t("Continue help for another 60 minutes?"))
+                .setMessage(t("Only continue if you still want help. You or your helper can stop at any time."))
+                .setNegativeButton(t("Cancel"),null)
+                .setPositiveButton(t("Allow"), (d,w)->{if(current==s&&s.renew()){message=t("Renewing help session…");refresh();}}).show();
+        });
 
         familyHome=secondary(t("My family devices"));
         add(root,familyHome,10);
@@ -130,7 +140,7 @@ public final class MainActivity extends Activity {
         add(waitingCard,invite,12);
         add(waitingCard,text(t("Give this code only to the person you trust. It expires in 5 minutes."),15,MUTED,false),8);
         copy=secondary(t("Copy help code"));add(waitingCard,copy,8);
-        approve=primary(t("Allow assistance for 20 minutes"));add(waitingCard,approve,10);
+        approve=primary(t("Allow help for up to 60 minutes"));add(waitingCard,approve,10);
         add(root,waitingCard,12);
 
         parentCard=panel();
@@ -161,7 +171,6 @@ public final class MainActivity extends Activity {
         add(photosCard,save,8);add(photosCard,share,5);add(photosCard,clear,5);
         add(root,photosCard,12);
 
-        stop=button("✕  "+t("End help session"),Color.rgb(161,54,44),WHITE);add(root,stop,12);
         add(root,text(t("No remote touch control. No background access. Screen sharing is view-only and stops on screen lock or session end."),13,MUTED,false),12);
 
         roles.setOnCheckedChangeListener((group,id)->{message=t("Choose a new help session.");refresh();});
@@ -177,7 +186,7 @@ public final class MainActivity extends Activity {
             SessionClient s=current;
             if(s==null || !s.candidate) return;
             new AlertDialog.Builder(this).setTitle(t("Allow your helper?"))
-                .setMessage(t("Only approve if you know the person who entered your code. This session lasts up to 20 minutes. Nothing is shared until you choose it."))
+                .setMessage(t("Only approve if you know the person who entered your code. The session lasts up to 60 minutes with both updated apps. Nothing is shared until you choose it."))
                 .setNegativeButton(t("Cancel"),null)
                 .setPositiveButton(t("Allow"), (d,w)->{if(current==s && s.approve()){message=t("Approving help session…");refresh();}else toast(t("Session is no longer available."));}).show();
         });
@@ -361,7 +370,10 @@ public final class MainActivity extends Activity {
         boolean waiting=busy&&par&&!approved&&s.waiting;
         status.setText(approved?t("Help connected"):busy?(waiting?t("Waiting for helper"):t("Connecting")):t("Ready"));
         detail.setText(t(message));
-        connectionLabel.setText(approved?t("Session limit: 20 minutes • end anytime"):"");
+        long seconds=approved?s.remainingSeconds():0;
+        connectionLabel.setText(approved?t("%s remaining • end anytime",String.format(Locale.ROOT,"%02d:%02d",seconds/60,seconds%60)):"");
+        visible(renew,approved&&par&&s.renewable&&(s.canRenew()||s.renewPending));
+        renew.setEnabled(approved&&s.canRenew());
         visible(connectionLabel,approved);
         parent.setEnabled(!busy);helper.setEnabled(!busy);connect.setEnabled(!busy);
         connect.setText(par?t("Get help code"):t("Join help session"));

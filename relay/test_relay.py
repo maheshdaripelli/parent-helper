@@ -1,4 +1,5 @@
 import unittest
+import time
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 from main import create_app
@@ -101,6 +102,42 @@ class Tests(unittest.TestCase):
                     h.receive_text();p.receive_text()
                     p.send_text("approve");p.receive_text();h.receive_text()
                     self.end(h)
+    def test_renewal_is_parent_only_and_extends_deadline(self):
+        with TestClient(create_app(wait=3,duration=3)) as c:
+            host=c.post("/rooms").json()
+            def modern(data):
+                return dict(headers(data),**{"X-ParentHelper-Session":"2"})
+            with c.websocket_connect("/ws/parent",headers=modern(host)) as p:
+                p.receive_text()
+                helper=c.post("/rooms/join",json={"code":host["code"]}).json()
+                with c.websocket_connect("/ws/helper",headers=modern(helper)) as h:
+                    h.receive_text();p.receive_text();p.send_text("approve")
+                    self.assertEqual(p.receive_text(),"approved:3")
+                    self.assertEqual(h.receive_text(),"approved:3")
+                    p.send_text("renew")
+                    self.assertEqual(p.receive_text(),"renew_unavailable")
+                    time.sleep(1.75)
+                    p.send_text("renew")
+                    self.assertEqual(p.receive_text(),"renewed:3")
+                    self.assertEqual(h.receive_text(),"renewed:3")
+                    time.sleep(1.4)
+                    p.send_bytes(b"\x02"+JPEG)
+                    self.assertEqual(h.receive_bytes(),b"\x02"+JPEG)
+                    h.send_text("renew")
+                    self.end(p)
+
+    def test_modern_and_legacy_peer_use_legacy_protocol(self):
+        host=self.create()
+        modern=dict(headers(host),**{"X-ParentHelper-Session":"2"})
+        with self.client.websocket_connect("/ws/parent",headers=modern) as p:
+            p.receive_text()
+            with self.client.websocket_connect("/ws/helper",headers=headers(self.join(host))) as h:
+                h.receive_text();p.receive_text();p.send_text("approve")
+                self.assertEqual(p.receive_text(),"approved")
+                self.assertEqual(h.receive_text(),"approved")
+                h.send_text("stop")
+                self.end(p)
+
     def test_disconnect(self):
         host=self.create()
         with self.client.websocket_connect("/ws/parent",headers=headers(host)) as p:

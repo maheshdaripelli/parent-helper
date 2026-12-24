@@ -13,7 +13,9 @@ from pydantic import BaseModel, Field
 ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 CODE_RE = re.compile(r"[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{12}")
 WAIT = 300
-DURATION = 20 * 60
+DURATION = 60 * 60
+LEGACY_DURATION = 20 * 60
+RENEW_WINDOW = 10 * 60
 MAX_ROOMS = 32
 MAX_IMAGE = 2_000_000
 SCREEN = 1
@@ -34,6 +36,9 @@ class Room:
     screen: bool = False
     preapproved: bool = False
     closed: bool = False
+    parent_v2: bool = False
+    helper_v2: bool = False
+    session_duration: float = 0
     parent_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     helper_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
@@ -54,7 +59,7 @@ def create_app(wait=WAIT, duration=DURATION, family_components=None):
 
     @app.get("/health")
     async def health():
-        return {"status":"ok", "service":"parent-helper", "family_requests":family_components is not None}
+        return {"status":"ok", "service":"parent-helper", "family_requests":family_components is not None, "session_protocol":2}
 
     def make_room(preapproved=False):
         prune()
@@ -93,6 +98,15 @@ def create_app(wait=WAIT, duration=DURATION, family_components=None):
             async with lock:
                 await asyncio.wait_for(ws.send_text(message), timeout=3)
 
+    async def approve_room(room):
+        room.approved = True
+        modern = room.parent_v2 and room.helper_v2
+        room.session_duration = duration if modern else min(duration, LEGACY_DURATION)
+        room.deadline = time.monotonic() + room.session_duration
+        message = "approved:"+str(int(room.session_duration)) if modern else "approved"
+        await text_to(room,"parent",message)
+        await text_to(room,"helper",message)
+
     async def binary_to_helper(room, frame):
         if room.helper is None:
             raise RuntimeError("Missing helper")
@@ -130,20 +144,20 @@ def create_app(wait=WAIT, duration=DURATION, family_components=None):
         if role == "helper" and room.parent is None:
             await ws.close(code=1008)
             return
+        modern = ws.headers.get("x-parenthelper-session") == "2"
         if role=="parent":
             room.parent = ws
+            room.parent_v2 = modern
         else:
             room.helper = ws
+            room.helper_v2 = modern
         try:
             await ws.accept()
             if role=="parent":
                 await text_to(room,"parent","waiting")
             elif room.preapproved:
                 # Only a locally approved family request can create this room.
-                room.approved = True
-                room.deadline = time.monotonic()+duration
-                await text_to(room,"parent","approved")
-                await text_to(room,"helper","approved")
+                await approve_room(room)
             else:
                 await text_to(room,"helper","awaiting_approval")
                 await text_to(room,"parent","join_request")
@@ -167,10 +181,20 @@ def create_app(wait=WAIT, duration=DURATION, family_components=None):
                     # The helper cannot issue device commands, touch events or file requests.
                     break
                 if command == "approve" and room.helper is not None and not room.approved:
-                    room.approved = True
-                    room.deadline = time.monotonic()+duration
-                    await text_to(room,"parent","approved")
-                    await text_to(room,"helper","approved")
+                    await approve_room(room)
+                elif command == "renew" and room.approved and room.parent_v2 and room.helper_v2:
+                    # Only a new explicit action on the parent's authenticated socket
+                    # can renew; a helper-supplied command still closes the session.
+                    remaining = room.deadline - time.monotonic()
+                    if remaining <= 0:
+                        break
+                    if remaining > min(RENEW_WINDOW, room.session_duration / 2):
+                        await text_to(room,"parent","renew_unavailable")
+                        continue
+                    room.deadline = time.monotonic() + room.session_duration
+                    message = "renewed:"+str(int(room.session_duration))
+                    await text_to(room,"parent",message)
+                    await text_to(room,"helper",message)
                 elif command == "screen_on" and room.approved and not room.screen:
                     room.screen=True
                     await text_to(room,"helper","screen_on")

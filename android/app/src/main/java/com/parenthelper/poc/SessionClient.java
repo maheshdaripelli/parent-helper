@@ -26,6 +26,20 @@ final class SessionClient {
     private volatile boolean closed;
     volatile boolean approved, waiting, candidate, screen;
     volatile String code = "";
+    volatile boolean renewable,renewPending;
+    private volatile long expiresAt;
+    private volatile long durationSeconds=1200;
+    long remainingSeconds(){return Math.max(0,(expiresAt-android.os.SystemClock.elapsedRealtime()+999)/1000);}
+    boolean canRenew(){long left=remainingSeconds();return parent&&approved&&renewable&&!closed&&!renewPending&&left>0&&left<=Math.min(600,durationSeconds/2);}
+    private void startClock(long seconds,boolean modern){
+        renewable=modern;durationSeconds=seconds;expiresAt=android.os.SystemClock.elapsedRealtime()+seconds*1000L;renewPending=false;
+    }
+    boolean renew(){
+        if(!canRenew())return false;
+        renewPending=true;
+        if(!sendText("renew")){renewPending=false;return false;}
+        return true;
+    }
 
     SessionClient(boolean parent, Events events) { this.parent=parent; this.events=events; }
     boolean active() { return !closed; }
@@ -60,15 +74,26 @@ final class SessionClient {
                 if(closed) return;
                 code=issued;
                 Request web=new Request.Builder().url(WSS + "/ws/" + (parent?"parent":"helper"))
-                    .header("X-Room",issued).header("Authorization","Bearer "+key).build();
+                    .header("X-ParentHelper-Session","2").header("X-Room",issued).header("Authorization","Bearer "+key).build();
                 WebSocket ws=client.newWebSocket(web,new WebSocketListener() {
                     @Override public void onMessage(WebSocket w,String message) {
                         if(closed) return;
+                        if(message.startsWith("approved:")||message.startsWith("renewed:")){
+                            boolean renewal=message.startsWith("renewed:");
+                            try{
+                                long seconds=Long.parseLong(message.substring(message.indexOf(':')+1));
+                                if(seconds!=3600||renewal&&(!approved||!renewable))throw new IllegalArgumentException();
+                                approved=true;candidate=false;waiting=false;startClock(seconds,true);
+                                events.state(renewal?"Help session renewed for 60 minutes.":"Help session approved for up to 60 minutes.");
+                            }catch(RuntimeException bad){terminate("Unexpected relay message.");}
+                            return;
+                        }
                         switch(message) {
                             case "waiting": waiting=true; events.state(familySession?"Waiting for your trusted helper to connect.":"Give the help code to the person you trust."); break;
                             case "awaiting_approval": events.state("Waiting for your parent to approve."); break;
                             case "join_request": candidate=true; events.state("Someone entered your help code. Approve only the person you gave it to."); break;
-                            case "approved": approved=true; candidate=false; waiting=false; events.state("Help session approved. Ends automatically after 20 minutes."); break;
+                            case "approved": approved=true; candidate=false; waiting=false;startClock(1200,false);events.state("Help session approved. Ends automatically after 20 minutes."); break;
+                            case "renew_unavailable": if(parent&&approved&&renewable){renewPending=false;events.state("Renewal is only available near the end of the session.");}else terminate("Unexpected relay message.");break;
                             case "screen_on": if(!parent && approved) {screen=true;events.state("Live screen view is on.");} else terminate("Unexpected relay message."); break;
                             case "screen_off": if(!parent && approved) {screen=false;events.state("Screen sharing stopped.");} break;
                             case "ended": terminate("Help session ended."); break;
@@ -124,7 +149,7 @@ final class SessionClient {
     }
     private synchronized void terminate(String message) {
         if(closed) return;
-        closed=true;approved=false;candidate=false;waiting=false;screen=false;
+        closed=true;approved=false;candidate=false;waiting=false;screen=false;renewable=false;renewPending=false;expiresAt=0;
         WebSocket ws=socket; if(ws!=null) ws.close(1000,null);
         client.dispatcher().cancelAll();
         client.connectionPool().evictAll();
