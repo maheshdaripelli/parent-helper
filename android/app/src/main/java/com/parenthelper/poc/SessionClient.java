@@ -43,7 +43,18 @@ final class SessionClient {
                     if (!res.isSuccessful() || res.body()==null) throw new java.io.IOException("Relay unavailable. Try again.");
                     answer=new JSONObject(res.body().string());
                 }
-                String issued=answer.getString("code"), key=answer.getString("key");
+                open(answer.getString("code"),answer.getString("key"));
+            } catch(Exception e) {
+                if(!closed) terminate(e instanceof java.io.IOException && e.getMessage()!=null && e.getMessage().startsWith("Check the")?e.getMessage():"Could not connect. Check your internet connection and try again.");
+            }
+        },"ParentHelperConnect").start();
+    }
+    private boolean familySession;
+    void connectIssued(String issued,String key) {
+        familySession=true;
+        try { open(issued,key); } catch(Exception e) { terminate("Could not open the approved family session."); }
+    }
+    private void open(String issued,String key) throws java.io.IOException {
                 if (!issued.matches("[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{12}") || !key.matches("[A-Za-z0-9_-]{43}"))
                     throw new java.io.IOException("Invalid relay response.");
                 if(closed) return;
@@ -54,7 +65,7 @@ final class SessionClient {
                     @Override public void onMessage(WebSocket w,String message) {
                         if(closed) return;
                         switch(message) {
-                            case "waiting": waiting=true; events.state("Give the help code to the person you trust."); break;
+                            case "waiting": waiting=true; events.state(familySession?"Waiting for your trusted helper to connect.":"Give the help code to the person you trust."); break;
                             case "awaiting_approval": events.state("Waiting for your parent to approve."); break;
                             case "join_request": candidate=true; events.state("Someone entered your help code. Approve only the person you gave it to."); break;
                             case "approved": approved=true; candidate=false; waiting=false; events.state("Help session approved. Ends automatically after 20 minutes."); break;
@@ -78,10 +89,6 @@ final class SessionClient {
                 });
                 socket=ws;
                 if(closed) ws.cancel();
-            } catch(Exception e) {
-                if(!closed) terminate(e instanceof java.io.IOException && e.getMessage()!=null && e.getMessage().startsWith("Check the")?e.getMessage():"Could not connect. Check your internet connection and try again.");
-            }
-        },"ParentHelperConnect").start();
     }
     boolean approve() {
         if(!parent || closed || !candidate) return false;

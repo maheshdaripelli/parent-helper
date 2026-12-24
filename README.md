@@ -33,3 +33,11 @@ Deployed service: https://parent-helper-relay.onrender.com/health
 ## Android
 
 Open the android directory in Android Studio, install SDK 35/build-tools 35.0.0, JDK 17, Gradle 8.9 and run `gradle assembleDebug lintDebug`. The public relay URL is preconfigured in SessionClient.java. Test the real screen-sharing and picker behavior on both physical phones; no device-specific test has been performed in CI.
+
+## V2 preview — saved family devices
+
+The `family-v2-preview` branch adds a one-time trusted-device directory,
+notification-only help requests, and a large local Allow/Decline review.
+See [FIREBASE_SETUP.md](FIREBASE_SETUP.md) for the required cloud setup and test
+checklist. Without Firebase configuration the preview falls back to the V1
+one-time-code workflow. No media is automatically shared by accepting a request.

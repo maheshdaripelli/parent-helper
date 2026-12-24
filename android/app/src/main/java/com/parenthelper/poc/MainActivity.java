@@ -23,6 +23,15 @@ import java.util.Locale;
 
 public final class MainActivity extends Activity {
     static volatile SessionClient current;
+    static final class FamilyJoin {
+        final boolean parent; final String code,key;
+        FamilyJoin(boolean parent,String code,String key){this.parent=parent;this.code=code;this.key=key;}
+    }
+    static volatile FamilyJoin handoff;
+    private boolean familySession;
+    private Button familyHome;
+    private LinearLayout config;
+    private boolean redirected;
     private final int INK=Color.rgb(28,49,44), MUTED=Color.rgb(86,112,102),
         GREEN=Color.rgb(25,105,82), BG=Color.rgb(240,245,243), WHITE=Color.WHITE;
     private final Handler ui=new Handler(Looper.getMainLooper());
@@ -62,6 +71,12 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
+        FamilyJoin join=handoff;handoff=null;
+        if(join==null&&!getIntent().getBooleanExtra("legacy",false)&&FamilyActivity.configured(this)){
+            redirected=true;
+            startActivity(new Intent(this,FamilyActivity.class));
+            finish();return;
+        }
         ScreenShareService.channel(this);
         cleanupShareCache();
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
@@ -80,7 +95,12 @@ public final class MainActivity extends Activity {
         connectionLabel=text("",13,MUTED,false);add(live,connectionLabel,5);
         add(root,live,18);
 
-        LinearLayout config=panel();add(config,text("What would you like to do?",17,INK,true),0);
+        familyHome=secondary("My family devices");
+        add(root,familyHome,10);
+        familyHome.setOnClickListener(v->{if(current==null||!current.active()){
+            startActivity(new Intent(this,FamilyActivity.class));finish();
+        }});
+        config=panel();add(config,text("What would you like to do?",17,INK,true),0);
         roles=new RadioGroup(this);roles.setOrientation(RadioGroup.VERTICAL);
         parent=new RadioButton(this);parent.setId(View.generateViewId());parent.setText("I need help");parent.setTextSize(19);parent.setMinHeight(dp(48));parent.setTextColor(INK);
         helper=new RadioButton(this);helper.setId(View.generateViewId());helper.setText("I'm helping someone");helper.setTextSize(19);helper.setMinHeight(dp(48));helper.setTextColor(INK);
@@ -162,6 +182,11 @@ public final class MainActivity extends Activity {
         share.setOnClickListener(v->sharePhoto());
         clear.setOnClickListener(v->{photos.clear();selectedPhoto=0;showPhoto();refresh();});
         refresh();
+        if(join!=null){
+            roles.check(join.parent?parent.getId():helper.getId());
+            familySession=true;
+            beginSession(join.parent,"",join);
+        }
     }
 
     private boolean sessionOwn(SessionClient s){return s!=null && s==current && s.parent && s.active() && s.approved;}
@@ -170,6 +195,10 @@ public final class MainActivity extends Activity {
         final boolean role=isParent();
         String supplied=codeInput.getText().toString().replace(" ","").replace("-","").toUpperCase(Locale.US);
         if(!role && !supplied.matches("[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{12}")) {toast("Enter the 12-character help code.");return;}
+        familySession=false;
+        beginSession(role,supplied,null);
+    }
+    private void beginSession(boolean role,String supplied,FamilyJoin join){
         photos.clear();selectedPhoto=0;showPhoto();
         screenView.setImageDrawable(null);photoInfo.setText("");
         message="Connecting to ParentHelper. The free relay may take a moment to wake.";
@@ -201,7 +230,7 @@ public final class MainActivity extends Activity {
         });
         current=s;
         codeInput.setText("");
-        s.connect(supplied);
+        if(join==null)s.connect(supplied);else s.connectIssued(join.code,join.key);
         refresh();
     }
     private void end(String reason){
@@ -329,7 +358,9 @@ public final class MainActivity extends Activity {
         connect.setText(par?"Get help code":"Join help session");
         visible(codeInput,!par&&!busy);
         visible(connect,!busy);
-        visible(waitingCard,waiting);
+        visible(familyHome,!busy);
+        visible(config,!familySession);
+        visible(waitingCard,waiting&&!familySession);
         if(waiting) invite.setText(s.code.length()==12?s.code.substring(0,4)+" "+s.code.substring(4,8)+" "+s.code.substring(8):s.code);
         visible(approve,waiting&&s.candidate);
         visible(parentCard,approved&&par);
@@ -347,10 +378,20 @@ public final class MainActivity extends Activity {
         prev.setEnabled(has&&selectedPhoto>0);next.setEnabled(has&&selectedPhoto+1<photos.size());
         visible(stop,busy);
     }
-    @Override protected void onResume(){super.onResume();ui.removeCallbacks(ticker);ui.post(ticker);}
+    @Override protected void onResume(){super.onResume();if(!redirected){ui.removeCallbacks(ticker);ui.post(ticker);}}
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);setIntent(intent);
+        if(intent.hasExtra("help_request")&&(current==null||!current.active())){
+            redirected=true;
+            startActivity(new Intent(this,FamilyActivity.class));finish();
+        }
+    }
     @Override protected void onPause(){ui.removeCallbacks(ticker);super.onPause();}
     @Override protected void onDestroy(){
-        SessionClient s=current;current=null;++generation;if(s!=null)s.stop();
-        stopService(new Intent(this,ScreenShareService.class));ui.removeCallbacks(ticker);super.onDestroy();
+        if(!redirected){
+            SessionClient s=current;current=null;++generation;if(s!=null)s.stop();
+            stopService(new Intent(this,ScreenShareService.class));
+        }
+        ui.removeCallbacks(ticker);super.onDestroy();
     }
 }

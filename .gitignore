@@ -5,3 +5,6 @@ local.properties
 __pycache__/
 *.pyc
 *.jks
+
+google-services.json
+*service-account*.json

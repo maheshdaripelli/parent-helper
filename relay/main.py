@@ -32,12 +32,13 @@ class Room:
     helper: WebSocket | None = None
     approved: bool = False
     screen: bool = False
+    preapproved: bool = False
     closed: bool = False
     parent_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     helper_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
-def create_app(wait=WAIT, duration=DURATION):
+def create_app(wait=WAIT, duration=DURATION, family_components=None):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     rooms: dict[str, Room] = {}
 
@@ -48,24 +49,32 @@ def create_app(wait=WAIT, duration=DURATION):
         now = time.monotonic()
         for code, room in list(rooms.items()):
             if room.deadline <= now and room.parent is None and room.helper is None:
+                room.closed = True
                 rooms.pop(code, None)
 
     @app.get("/health")
     async def health():
-        return {"status":"ok", "service":"parent-helper"}
+        return {"status":"ok", "service":"parent-helper", "family_requests":family_components is not None}
 
-    @app.post("/rooms")
-    async def create_room():
+    def make_room(preapproved=False):
         prune()
         if len(rooms) >= MAX_ROOMS:
-            return reply({"error":"Too many sessions; try again."}, 429)
+            raise HTTPException(429, "Too many sessions; try again.")
         while True:
             code = "".join(secrets.choice(ALPHABET) for _ in range(12))
             if code not in rooms:
                 break
         key = secrets.token_urlsafe(32)
-        rooms[code] = Room(code, key, time.monotonic()+wait)
-        return reply({"code":code,"key":key,"expires_in":int(wait)})
+        room = Room(code, key, time.monotonic()+wait, preapproved=preapproved)
+        if preapproved:
+            room.helper_key = secrets.token_urlsafe(32)
+        rooms[code] = room
+        return room
+
+    @app.post("/rooms")
+    async def create_room():
+        room = make_room()
+        return reply({"code":room.code,"key":room.parent_key,"expires_in":int(wait)})
 
     @app.post("/rooms/join")
     async def join_room(body: JoinRequest):
@@ -129,6 +138,12 @@ def create_app(wait=WAIT, duration=DURATION):
             await ws.accept()
             if role=="parent":
                 await text_to(room,"parent","waiting")
+            elif room.preapproved:
+                # Only a locally approved family request can create this room.
+                room.approved = True
+                room.deadline = time.monotonic()+duration
+                await text_to(room,"parent","approved")
+                await text_to(room,"helper","approved")
             else:
                 await text_to(room,"helper","awaiting_approval")
                 await text_to(room,"parent","join_request")
@@ -175,6 +190,11 @@ def create_app(wait=WAIT, duration=DURATION):
             pass
         finally:
             await close(room)
+    if family_components is not None:
+        from family import router
+        store, notify = family_components
+        app.include_router(router(store, notify, lambda: make_room(preapproved=True), close))
     return app
 
-app=create_app()
+from family import firebase_components
+app=create_app(family_components=firebase_components())
