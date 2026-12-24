@@ -49,8 +49,8 @@ public final class ScreenShareService extends Service {
         }
     };
     static void channel(Context context) {
-        NotificationChannel ch=new NotificationChannel(CHANNEL,"Live screen assistance",NotificationManager.IMPORTANCE_LOW);
-        ch.setDescription("Displays live screen sharing and an immediate stop action.");
+        NotificationChannel ch=new NotificationChannel(CHANNEL,Language.text(context,"Live screen assistance"),NotificationManager.IMPORTANCE_LOW);
+        ch.setDescription(Language.text(context,"Displays live screen sharing and an immediate stop action."));
         context.getSystemService(NotificationManager.class).createNotificationChannel(ch);
     }
     static boolean notificationsAvailable(Context context) {
@@ -70,10 +70,10 @@ public final class ScreenShareService extends Service {
             PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         Notification n=new Notification.Builder(this,CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_view)
-            .setContentTitle("ParentHelper: screen sharing")
-            .setContentText("Your approved helper can view the shared screen.")
+            .setContentTitle(Language.text(this,"ParentHelper: screen sharing"))
+            .setContentText(Language.text(this,"Your approved helper can view the shared screen."))
             .setOnlyAlertOnce(true).setOngoing(true).setContentIntent(open)
-            .addAction(new Notification.Action.Builder(null,"Stop sharing",stop).build()).build();
+            .addAction(new Notification.Action.Builder(null,Language.text(this,"Stop sharing"),stop).build()).build();
         try {
             if(Build.VERSION.SDK_INT>=29) startForeground(21,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
             else startForeground(21,n);

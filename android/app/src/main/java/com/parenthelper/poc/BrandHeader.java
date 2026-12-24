@@ -39,7 +39,7 @@ final class BrandHeader {
         title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         labels.addView(title);
         TextView subtitle=new TextView(c);
-        subtitle.setText("Help your family, wherever you are.");
+        subtitle.setText(Language.text(c,"Help your family, wherever you are."));
         subtitle.setTextColor(muted);
         subtitle.setTextSize(15);
         labels.addView(subtitle);

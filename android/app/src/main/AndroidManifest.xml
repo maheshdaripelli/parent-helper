@@ -12,6 +12,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity android:name=".LanguageActivity" android:exported="false"/>
         <activity android:name=".FamilyActivity" android:exported="false" android:launchMode="singleTop"/>
         <service android:name=".FamilyPushService" android:exported="false">
             <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT"/></intent-filter>

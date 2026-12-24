@@ -29,7 +29,7 @@ public final class MainActivity extends Activity {
     }
     static volatile FamilyJoin handoff;
     private boolean familySession;
-    private Button familyHome;
+    private Button familyHome,languageButton;
     private LinearLayout config;
     private boolean redirected;
     private final int INK=Color.rgb(28,49,44), MUTED=Color.rgb(86,112,102),
@@ -51,6 +51,7 @@ public final class MainActivity extends Activity {
     private final Runnable ticker=new Runnable() {
         @Override public void run() { refresh();ui.postDelayed(this,500); }
     };
+    private String t(String value,Object... args){return Language.text(this,value,args);}
     private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private GradientDrawable bg(int color,int radius){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));return g;}
     private TextView text(String s,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(color);if(bold)v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return v;}
@@ -71,6 +72,9 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
+        if(!Language.selected(this)&&handoff==null&&(current==null||!current.active())){
+            redirected=true;startActivity(new Intent(this,LanguageActivity.class));finish();return;
+        }
         FamilyJoin join=handoff;handoff=null;
         if(join==null&&!getIntent().getBooleanExtra("legacy",false)&&FamilyActivity.configured(this)){
             redirected=true;
@@ -88,93 +92,99 @@ public final class MainActivity extends Activity {
             v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;
         });
         add(root,BrandHeader.create(this,INK,MUTED),0);
+        languageButton=secondary(t("Language • భాష"));
+        add(root,languageButton,4);
+        languageButton.setOnClickListener(v->{
+            if((current==null||!current.active())&&photos.isEmpty()&&!sending)
+                Language.choose(this,this::recreate);
+        });
         LinearLayout live=panel();
-        status=text("Ready",23,GREEN,true);detail=text(message,16,MUTED,false);
+        status=text(t("Ready"),23,GREEN,true);detail=text(t(message),16,MUTED,false);
         add(live,status,0);add(live,detail,6);
         connectionLabel=text("",13,MUTED,false);add(live,connectionLabel,5);
         add(root,live,18);
 
-        familyHome=secondary("My family devices");
+        familyHome=secondary(t("My family devices"));
         add(root,familyHome,10);
         familyHome.setOnClickListener(v->{if(current==null||!current.active()){
             startActivity(new Intent(this,FamilyActivity.class));finish();
         }});
-        config=panel();add(config,text("What would you like to do?",17,INK,true),0);
+        config=panel();add(config,text(t("What would you like to do?"),17,INK,true),0);
         roles=new RadioGroup(this);roles.setOrientation(RadioGroup.VERTICAL);
-        parent=new RadioButton(this);parent.setId(View.generateViewId());parent.setText("I need help");parent.setTextSize(19);parent.setMinHeight(dp(48));parent.setTextColor(INK);
-        helper=new RadioButton(this);helper.setId(View.generateViewId());helper.setText("I'm helping someone");helper.setTextSize(19);helper.setMinHeight(dp(48));helper.setTextColor(INK);
+        parent=new RadioButton(this);parent.setId(View.generateViewId());parent.setText(t("I need help"));parent.setTextSize(19);parent.setMinHeight(dp(48));parent.setTextColor(INK);
+        helper=new RadioButton(this);helper.setId(View.generateViewId());helper.setText(t("I'm helping someone"));helper.setTextSize(19);helper.setMinHeight(dp(48));helper.setTextColor(INK);
         roles.addView(parent);roles.addView(helper);roles.check(parent.getId());
         add(config,roles,8);
         codeInput=new EditText(this);codeInput.setSingleLine(true);codeInput.setTextSize(20);
-        codeInput.setHint("Enter help code");codeInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        codeInput.setHint(t("Enter help code"));codeInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         codeInput.setFilters(new InputFilter[]{new InputFilter.LengthFilter(16),new InputFilter.AllCaps()});
         codeInput.setSaveEnabled(false);codeInput.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         codeInput.setPadding(dp(12),dp(12),dp(12),dp(12));codeInput.setBackground(bg(BG,10));
         add(config,codeInput,10);
-        connect=primary("Get help code");add(config,connect,10);
+        connect=primary(t("Get help code"));add(config,connect,10);
         add(root,config,12);
 
         waitingCard=panel();
-        add(waitingCard,text("Your private help code",17,INK,true),0);
+        add(waitingCard,text(t("Your private help code"),17,INK,true),0);
         invite=text("",26,GREEN,true);invite.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);invite.setGravity(Gravity.CENTER);
         add(waitingCard,invite,12);
-        add(waitingCard,text("Give this code only to the person you trust. It expires in 5 minutes.",15,MUTED,false),8);
-        copy=secondary("Copy help code");add(waitingCard,copy,8);
-        approve=primary("Allow assistance for 20 minutes");add(waitingCard,approve,10);
+        add(waitingCard,text(t("Give this code only to the person you trust. It expires in 5 minutes."),15,MUTED,false),8);
+        copy=secondary(t("Copy help code"));add(waitingCard,copy,8);
+        approve=primary(t("Allow assistance for 20 minutes"));add(waitingCard,approve,10);
         add(root,waitingCard,12);
 
         parentCard=panel();
-        add(parentCard,text("You are in control",20,GREEN,true),0);
-        add(parentCard,text("Your helper can only see photos you choose and a screen you explicitly share.",15,MUTED,false),6);
-        sharePhotos=primary("Choose and send photos");add(parentCard,sharePhotos,14);
-        screenStart=secondary("Share my screen");add(parentCard,screenStart,8);
-        screenStop=secondary("Stop screen sharing");add(parentCard,screenStop,6);
+        add(parentCard,text(t("You are in control"),20,GREEN,true),0);
+        add(parentCard,text(t("Your helper can only see photos you choose and a screen you explicitly share."),15,MUTED,false),6);
+        sharePhotos=primary(t("Choose and send photos"));add(parentCard,sharePhotos,14);
+        screenStart=secondary(t("Share my screen"));add(parentCard,screenStart,8);
+        screenStop=secondary(t("Stop screen sharing"));add(parentCard,screenStop,6);
         photoInfo=text("",14,MUTED,false);add(parentCard,photoInfo,8);
         add(root,parentCard,12);
 
-        helperCard=panel();add(helperCard,text("Your approved help session",20,GREEN,true),0);
-        add(helperCard,text("Ask your parent to choose photos or start screen sharing. You can view and save what they send.",15,MUTED,false),6);
+        helperCard=panel();add(helperCard,text(t("Your approved help session"),20,GREEN,true),0);
+        add(helperCard,text(t("Ask your parent to choose photos or start screen sharing. You can view and save what they send."),15,MUTED,false),6);
         add(root,helperCard,12);
 
-        screenCard=panel();add(screenCard,text("Live screen • view only",17,INK,true),0);
-        screenInfo=text("Waiting for screen sharing to start.",14,MUTED,false);add(screenCard,screenInfo,5);
+        screenCard=panel();add(screenCard,text(t("Live screen • view only"),17,INK,true),0);
+        screenInfo=text(t("Waiting for screen sharing to start."),14,MUTED,false);add(screenCard,screenInfo,5);
         screenView=imageView(420);addImage(screenCard,screenView,420);
         add(root,screenCard,12);
 
-        photosCard=panel();add(photosCard,text("Photos shared with you",19,INK,true),0);
-        photoCount=text("No photos yet",14,MUTED,false);add(photosCard,photoCount,6);
+        photosCard=panel();add(photosCard,text(t("Photos shared with you"),19,INK,true),0);
+        photoCount=text(t("No photos yet"),14,MUTED,false);add(photosCard,photoCount,6);
         photoView=imageView(250);addImage(photosCard,photoView,250);
         LinearLayout nav=new LinearLayout(this);nav.setOrientation(LinearLayout.HORIZONTAL);
-        prev=secondary("Previous");next=secondary("Next");
+        prev=secondary(t("Previous"));next=secondary(t("Next"));
         nav.addView(prev,new LinearLayout.LayoutParams(0,-2,1));nav.addView(next,new LinearLayout.LayoutParams(0,-2,1));add(photosCard,nav,6);
-        save=primary("Save photo");share=secondary("Share via WhatsApp or other apps");clear=secondary("Clear received photos");
+        save=primary(t("Save photo"));share=secondary(t("Share via WhatsApp or other apps"));clear=secondary(t("Clear received photos"));
         add(photosCard,save,8);add(photosCard,share,5);add(photosCard,clear,5);
         add(root,photosCard,12);
 
-        stop=button("End help session",Color.rgb(161,54,44),WHITE);add(root,stop,12);
-        add(root,text("No remote touch control. No background access. Screen sharing is view-only and stops on screen lock or session end.",13,MUTED,false),12);
+        stop=button(t("End help session"),Color.rgb(161,54,44),WHITE);add(root,stop,12);
+        add(root,text(t("No remote touch control. No background access. Screen sharing is view-only and stops on screen lock or session end."),13,MUTED,false),12);
 
-        roles.setOnCheckedChangeListener((group,id)->{message="Choose a new help session.";refresh();});
+        roles.setOnCheckedChangeListener((group,id)->{message=t("Choose a new help session.");refresh();});
         connect.setOnClickListener(v->begin());
         copy.setOnClickListener(v->{
             SessionClient s=current;
             if(s!=null && !s.code.isEmpty()) {
-                getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("ParentHelper help code",s.code));
-                toast("Help code copied. Share it privately.");
+                getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(t("ParentHelper help code"),s.code));
+                toast(t("Help code copied. Share it privately."));
             }
         });
         approve.setOnClickListener(v->{
             SessionClient s=current;
             if(s==null || !s.candidate) return;
-            new AlertDialog.Builder(this).setTitle("Allow your helper?")
-                .setMessage("Only approve if you know the person who entered your code. This session lasts up to 20 minutes. Nothing is shared until you choose it.")
-                .setNegativeButton("Cancel",null)
-                .setPositiveButton("Allow", (d,w)->{if(current==s && s.approve()){message="Approving help session…";refresh();}else toast("Session is no longer available.");}).show();
+            new AlertDialog.Builder(this).setTitle(t("Allow your helper?"))
+                .setMessage(t("Only approve if you know the person who entered your code. This session lasts up to 20 minutes. Nothing is shared until you choose it."))
+                .setNegativeButton(t("Cancel"),null)
+                .setPositiveButton(t("Allow"), (d,w)->{if(current==s && s.approve()){message=t("Approving help session…");refresh();}else toast(t("Session is no longer available."));}).show();
         });
         sharePhotos.setOnClickListener(v->choosePhotos());
         screenStart.setOnClickListener(v->startScreen());
         screenStop.setOnClickListener(v->stopService(new Intent(this,ScreenShareService.class)));
-        stop.setOnClickListener(v->end("You ended the help session."));
+        stop.setOnClickListener(v->end(t("You ended the help session.")));
         prev.setOnClickListener(v->{if(selectedPhoto>0){selectedPhoto--;showPhoto();}});
         next.setOnClickListener(v->{if(selectedPhoto+1<photos.size()){selectedPhoto++;showPhoto();}});
         save.setOnClickListener(v->savePhoto());
@@ -193,14 +203,14 @@ public final class MainActivity extends Activity {
         if(current!=null && current.active()) return;
         final boolean role=isParent();
         String supplied=codeInput.getText().toString().replace(" ","").replace("-","").toUpperCase(Locale.US);
-        if(!role && !supplied.matches("[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{12}")) {toast("Enter the 12-character help code.");return;}
+        if(!role && !supplied.matches("[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{12}")) {toast(t("Enter the 12-character help code."));return;}
         familySession=false;
         beginSession(role,supplied,null);
     }
     private void beginSession(boolean role,String supplied,FamilyJoin join){
         photos.clear();selectedPhoto=0;showPhoto();
         screenView.setImageDrawable(null);photoInfo.setText("");
-        message="Connecting to ParentHelper. The free relay may take a moment to wake.";
+        message=t("Connecting to ParentHelper. The free relay may take a moment to wake.");
         final long g=++generation;
         SessionClient s=new SessionClient(role,new SessionClient.Events() {
             @Override public void state(String m){ui.post(()->{if(g!=generation)return;message=m;refresh();});}
@@ -243,12 +253,12 @@ public final class MainActivity extends Activity {
         if(!sessionOwn(current) || sending)return;
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*")
             .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
-        try{startActivityForResult(i,40);}catch(RuntimeException e){toast("No photo picker is available.");}
+        try{startActivityForResult(i,40);}catch(RuntimeException e){toast(t("No photo picker is available."));}
     }
     private void sendSelected(ArrayList<Uri> uris,SessionClient s){
         if(!sessionOwn(s)||sending)return;
         final long g=generation;
-        sending=true;photoInfo.setText("Sending selected photos…");refresh();
+        sending=true;photoInfo.setText(t("Sending selected photos…"));refresh();
         new Thread(()->{
             int sent=0;
             for(Uri uri:uris){
@@ -261,8 +271,8 @@ public final class MainActivity extends Activity {
             ui.post(()->{
                 if(g!=generation)return;
                 sending=false;
-                photoInfo.setText(total==uris.size()? "Queued "+total+" selected photo(s). Ask your helper to confirm receipt.":
-                    "Queued "+total+" of "+uris.size()+". Try again if needed.");
+                photoInfo.setText(total==uris.size()? t("Queued %d selected photo(s). Ask your helper to confirm receipt.",total):
+                    t("Queued %d of %d. Try again if needed.",total,uris.size()));
                 refresh();
             });
         },"ParentHelperPhotoSend").start();
@@ -270,20 +280,20 @@ public final class MainActivity extends Activity {
     private void startScreen(){
         if(!sessionOwn(current)||screenRequest||ScreenShareService.running)return;
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},5);toast("Allow notifications, then tap Share my screen again.");return;
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},5);toast(t("Allow notifications, then tap Share my screen again."));return;
         }
-        if(!ScreenShareService.notificationsAvailable(this)){toast("Enable ParentHelper notifications before screen sharing.");return;}
-        new AlertDialog.Builder(this).setTitle("Start live screen sharing?")
-            .setMessage("Your helper can see the screen you select. Close private apps first. You can stop at any time; no remote touches are allowed.")
-            .setNegativeButton("Cancel",null)
-            .setPositiveButton("Continue",(d,w)->{
+        if(!ScreenShareService.notificationsAvailable(this)){toast(t("Enable ParentHelper notifications before screen sharing."));return;}
+        new AlertDialog.Builder(this).setTitle(t("Start live screen sharing?"))
+            .setMessage(t("Your helper can see the screen you select. Close private apps first. You can stop at any time; no remote touches are allowed."))
+            .setNegativeButton(t("Cancel"),null)
+            .setPositiveButton(t("Continue"),(d,w)->{
                 if(!sessionOwn(current))return;
                 try {
                     MediaProjectionManager mgr=getSystemService(MediaProjectionManager.class);
                     screenRequest=true;
                     startActivityForResult(mgr.createScreenCaptureIntent(),41);
                     refresh();
-                }catch(RuntimeException e){screenRequest=false;toast("Screen sharing is unavailable.");}
+                }catch(RuntimeException e){screenRequest=false;toast(t("Screen sharing is unavailable."));}
             }).show();
     }
 
@@ -295,40 +305,40 @@ public final class MainActivity extends Activity {
             ClipData clip=data.getClipData();
             if(clip!=null)for(int j=0;j<Math.min(8,clip.getItemCount());j++){Uri u=clip.getItemAt(j).getUri();if(u!=null)uris.add(u);}
             else if(data.getData()!=null) uris.add(data.getData());
-            if(!uris.isEmpty())new AlertDialog.Builder(this).setTitle("Send selected photos?")
-                .setMessage("Send "+uris.size()+" selected photo(s) to the helper in this approved session.")
-                .setNegativeButton("Cancel",null).setPositiveButton("Send",(d,w)->sendSelected(uris,s)).show();
+            if(!uris.isEmpty())new AlertDialog.Builder(this).setTitle(t("Send selected photos?"))
+                .setMessage(t("Send %d selected photo(s) to the helper in this approved session.",uris.size()))
+                .setNegativeButton(t("Cancel"),null).setPositiveButton(t("Send"),(d,w)->sendSelected(uris,s)).show();
         }else if(req==41){
             screenRequest=false;
             if(result==RESULT_OK && data!=null && sessionOwn(current)){
                 try{startForegroundService(new Intent(this,ScreenShareService.class).putExtra("projection",data));}
-                catch(RuntimeException e){toast("Could not start screen sharing. Try again.");}
+                catch(RuntimeException e){toast(t("Could not start screen sharing. Try again."));}
             }
             refresh();
         }else if(req==42){
             byte[] bytes=saveBytes;saveBytes=null;
             if(result==RESULT_OK && data!=null && data.getData()!=null && bytes!=null){
                 try(OutputStream out=getContentResolver().openOutputStream(data.getData())){
-                    if(out==null)throw new IOException();out.write(bytes);toast("Photo saved.");
-                }catch(Exception e){toast("Could not save photo.");}
+                    if(out==null)throw new IOException();out.write(bytes);toast(t("Photo saved."));
+                }catch(Exception e){toast(t("Could not save photo."));}
             }
         }
     }
 
     private void showPhoto(){
         if(photos.isEmpty()){
-            photoView.setImageDrawable(null);photoCount.setText("No photos yet");return;
+            photoView.setImageDrawable(null);photoCount.setText(t("No photos yet"));return;
         }
         selectedPhoto=Math.max(0,Math.min(selectedPhoto,photos.size()-1));
         byte[] data=photos.get(selectedPhoto);Bitmap bmp=Images.preview(data);
-        photoView.setImageBitmap(bmp);photoCount.setText("Photo "+(selectedPhoto+1)+" of "+photos.size());
+        photoView.setImageBitmap(bmp);photoCount.setText(t("Photo %d of %d",selectedPhoto+1,photos.size()));
     }
     private void savePhoto(){
         if(photos.isEmpty())return;
         saveBytes=photos.get(selectedPhoto);
         Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("image/jpeg")
             .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"ParentHelper-photo-"+System.currentTimeMillis()+".jpg");
-        try{startActivityForResult(i,42);}catch(RuntimeException e){saveBytes=null;toast("No photo-saving app available.");}
+        try{startActivityForResult(i,42);}catch(RuntimeException e){saveBytes=null;toast(t("No photo-saving app available."));}
     }
     private void sharePhoto(){
         if(photos.isEmpty())return;
@@ -339,9 +349,9 @@ public final class MainActivity extends Activity {
             Uri uri=FileProvider.getUriForFile(this,getPackageName()+".files",file);
             Intent i=new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM,uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            i.setClipData(ClipData.newUri(getContentResolver(),"Shared photo",uri));
-            startActivity(Intent.createChooser(i,"Share received photo"));
-        }catch(Exception e){toast("Could not share photo.");}
+            i.setClipData(ClipData.newUri(getContentResolver(),t("Shared photo"),uri));
+            startActivity(Intent.createChooser(i,t("Share received photo")));
+        }catch(Exception e){toast(t("Could not share photo."));}
     }
     private void refresh(){
         SessionClient s=current;
@@ -349,15 +359,16 @@ public final class MainActivity extends Activity {
         boolean approved=busy && s.approved;
         boolean par=busy?s.parent:isParent();
         boolean waiting=busy&&par&&!approved&&s.waiting;
-        status.setText(approved?"Help connected":busy?(waiting?"Waiting for helper":"Connecting"):"Ready");
-        detail.setText(message);
-        connectionLabel.setText(approved?"Session limit: 20 minutes • end anytime":"");
+        status.setText(approved?t("Help connected"):busy?(waiting?t("Waiting for helper"):t("Connecting")):t("Ready"));
+        detail.setText(t(message));
+        connectionLabel.setText(approved?t("Session limit: 20 minutes • end anytime"):"");
         visible(connectionLabel,approved);
         parent.setEnabled(!busy);helper.setEnabled(!busy);connect.setEnabled(!busy);
-        connect.setText(par?"Get help code":"Join help session");
+        connect.setText(par?t("Get help code"):t("Join help session"));
         visible(codeInput,!par&&!busy);
         visible(connect,!busy);
         visible(familyHome,!busy);
+        visible(languageButton,!busy&&photos.isEmpty()&&!sending);
         visible(config,!familySession);
         visible(waitingCard,waiting&&!familySession);
         if(waiting) invite.setText(s.code.length()==12?s.code.substring(0,4)+" "+s.code.substring(4,8)+" "+s.code.substring(8):s.code);
