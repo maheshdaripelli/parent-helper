@@ -41,3 +41,7 @@ notification-only help requests, and a large local Allow/Decline review.
 See [FIREBASE_SETUP.md](FIREBASE_SETUP.md) for the required cloud setup and test
 checklist. Without Firebase configuration the preview falls back to the V1
 one-time-code workflow. No media is automatically shared by accepting a request.
+
+If no default Firestore database is available, the V2 preview also supports
+an existing dedicated Realtime Database. Use the RTDB-specific locked rules
+and `PARENTHELPER_FIREBASE_DATABASE_URL` in FIREBASE_SETUP.md.

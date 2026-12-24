@@ -79,3 +79,44 @@ Do not distribute a preview APK as a notification-enabled build.
   chosen photos only, TLS transport but not end-to-end encryption.
 - A debug APK from a different signing key may require uninstalling V1 first.
 - CI/mocked notification tests do not verify live FCM delivery.
+
+## Free-plan alternative: existing Realtime Database
+
+If the Spark project already has a named Firestore database and lacks a default
+database, do not upgrade or reuse an unrelated Firestore database. V2 can use an
+existing, dedicated Realtime Database instead.
+
+- Confirm the selected RTDB is unused by unrelated apps. Keep all existing
+  unrelated databases and rules. If the RTDB is shared, review its rules first;
+  a broader parent allow cannot be revoked by child rules.
+- For a dedicated empty RTDB, publish the following rules. All ordinary
+  clients are denied. The Admin SDK uses a restricted auth override UID and
+  writes only the family directory path:
+
+  ```json
+  {
+    "rules": {
+      ".read": false,
+      ".write": false,
+      "parenthelper_private": {
+        "family_v2": {
+          ".read": "auth != null && auth.uid === 'parenthelper-relay'",
+          ".write": "auth != null && auth.uid === 'parenthelper-relay'"
+        }
+      }
+    }
+  }
+  ```
+
+- Set the Render environment value `PARENTHELPER_FIREBASE_DATABASE_URL` to the
+  exact HTTPS base URL shown on the Realtime Database Data tab. Do not add
+  `.json` or a path. Keep the Firebase service account and GitHub Android
+  configuration secrets from the earlier setup.
+- Requests, screen frames and photos are still never stored in the database.
+  Only paired device identities, credential hashes, FCM tokens, invites and
+  approved links are stored in the server-only directory. The server uses ETag
+  conditional updates so concurrent enrollment operations do not lose data.
+- Leave the database URL unset for the original Firestore default-store
+  option. Changing stores later requires new device enrollment and pairing.
+- Local tests simulate RTDB responses; real credentials, permissions, push
+  delivery and physical-device behavior still require live verification.

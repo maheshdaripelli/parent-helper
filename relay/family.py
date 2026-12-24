@@ -75,6 +75,44 @@ class FirestoreStore:
         return txn(self.db.transaction())
 
 
+class RealtimeStore:
+    """Bounded directory under one private Realtime Database path.
+
+    Use ETags for conditional updates so concurrent pairing operations do not
+    overwrite each other. Empty maps are omitted by RTDB and restored locally.
+    """
+    def __init__(self, ref):
+        self.ref = ref
+
+    @staticmethod
+    def normalize(value):
+        import copy
+        if value is None:
+            return empty()
+        if not isinstance(value, dict):
+            fail(503, "Family directory is not available.")
+        state = copy.deepcopy(value)
+        for field in ("devices", "links", "invites"):
+            state.setdefault(field, {})
+            if not isinstance(state[field], dict):
+                fail(503, "Family directory is not available.")
+        return state
+
+    def atomic(self, operation):
+        import copy
+        value, etag = self.ref.get(etag=True)
+        for _ in range(10):
+            state = self.normalize(value)
+            before = copy.deepcopy(state)
+            result = operation(state)
+            if state == before:
+                return result
+            ok, value, etag = self.ref.set_if_unchanged(etag, state)
+            if ok:
+                return result
+        fail(503, "Family directory busy. Please try again.")
+
+
 def firebase_components():
     """Explicit opt-in. Missing credentials leave the existing V1 relay unchanged."""
     import os
@@ -83,9 +121,29 @@ def firebase_components():
     if not raw:
         return None
     import firebase_admin
-    from firebase_admin import credentials, firestore, messaging
-    admin = firebase_admin.initialize_app(credentials.Certificate(json.loads(raw)))
-    store = FirestoreStore(firestore.client(app=admin))
+    from firebase_admin import credentials, messaging
+    account = credentials.Certificate(json.loads(raw))
+    database_url = os.environ.get("PARENTHELPER_FIREBASE_DATABASE_URL", "").strip().rstrip("/")
+    if database_url:
+        from urllib.parse import urlsplit
+        from firebase_admin import db
+        parsed = urlsplit(database_url)
+        hostname = parsed.hostname or ""
+        if (parsed.scheme != "https" or parsed.username or parsed.password or parsed.port
+                or parsed.path or parsed.query or parsed.fragment
+                or not (hostname.endswith(".firebasedatabase.app") or hostname.endswith(".firebaseio.com"))):
+            raise ValueError("Invalid Firebase Realtime Database URL.")
+        # The database client acts only as this restricted rules UID, not as
+        # an unrestricted database administrator. FCM uses the Admin SDK.
+        admin = firebase_admin.initialize_app(account, {
+            "databaseURL": database_url,
+            "databaseAuthVariableOverride": {"uid": "parenthelper-relay"},
+        })
+        store = RealtimeStore(db.reference("/parenthelper_private/family_v2", app=admin))
+    else:
+        from firebase_admin import firestore
+        admin = firebase_admin.initialize_app(account)
+        store = FirestoreStore(firestore.client(app=admin))
 
     def notify(push, request_id, helper_name):
         # FCM token is never shared with another installation. Payload is just a
