@@ -24,8 +24,8 @@ import java.util.Locale;
 public final class MainActivity extends Activity {
     static volatile SessionClient current;
     static final class FamilyJoin {
-        final boolean parent; final String code,key;
-        FamilyJoin(boolean parent,String code,String key){this.parent=parent;this.code=code;this.key=key;}
+        final boolean parent; final String code,key,other;
+        FamilyJoin(boolean parent,String code,String key,String other){this.parent=parent;this.code=code;this.key=key;this.other=other;}
     }
     static volatile FamilyJoin handoff;
     private boolean familySession;
@@ -46,6 +46,12 @@ public final class MainActivity extends Activity {
     private int selectedPhoto=0;
     private long generation;
     private boolean sending, screenRequest;
+    private boolean wantControl,askedConsent,openedRemote;
+    private String other="";
+    private RemoteScreenDialog remote;
+    private Dialog consent;
+    private Button setup,fullScreen;
+    private TextView screenTitle;
     private byte[] saveBytes;
     private String message="Choose how you want to use ParentHelper.";
     private final Runnable ticker=new Runnable() {
@@ -145,10 +151,12 @@ public final class MainActivity extends Activity {
 
         parentCard=panel();
         add(parentCard,text(t("You are in control"),20,GREEN,true),0);
-        add(parentCard,text(t("Your helper can only see photos you choose and a screen you explicitly share."),15,MUTED,false),6);
+        add(parentCard,text(t("Your helper sees and taps only what you allow. Press the red ✕ to stop."),15,MUTED,false),6);
         sharePhotos=primary("📷  "+t("Choose and send photos"));sharePhotos.setMinHeight(dp(76));sharePhotos.setTextSize(20);add(parentCard,sharePhotos,14);
         screenStart=primary("▣  "+t("Share my screen"));screenStart.setMinHeight(dp(76));screenStart.setTextSize(20);add(parentCard,screenStart,8);
         screenStop=button("■  "+t("Stop screen sharing"),Color.rgb(175,48,51),WHITE);screenStop.setMinHeight(dp(76));add(parentCard,screenStop,6);
+        setup=secondary(t("Set up tap help"));add(parentCard,setup,8);
+        setup.setOnClickListener(v->ControlSetup.open(this));
         photoInfo=text("",14,MUTED,false);add(parentCard,photoInfo,8);
         add(root,parentCard,12);
 
@@ -156,8 +164,10 @@ public final class MainActivity extends Activity {
         add(helperCard,text(t("Ask your parent to choose photos or start screen sharing. You can view and save what they send."),15,MUTED,false),6);
         add(root,helperCard,12);
 
-        screenCard=panel();add(screenCard,text(t("Live screen • view only"),17,INK,true),0);
+        screenCard=panel();screenTitle=text(t("Live screen • view only"),17,INK,true);add(screenCard,screenTitle,0);
         screenInfo=text(t("Waiting for screen sharing to start."),14,MUTED,false);add(screenCard,screenInfo,5);
+        fullScreen=primary("⛶  "+t("Open full screen"));add(screenCard,fullScreen,8);
+        fullScreen.setOnClickListener(v->openRemote());
         screenView=imageView(420);addImage(screenCard,screenView,420);
         add(root,screenCard,12);
 
@@ -171,7 +181,7 @@ public final class MainActivity extends Activity {
         add(photosCard,save,8);add(photosCard,share,5);add(photosCard,clear,5);
         add(root,photosCard,12);
 
-        add(root,text(t("No remote touch control. No background access. Screen sharing is view-only and stops on screen lock or session end."),13,MUTED,false),12);
+        add(root,text(t("Help works only during a session you allow. Sharing and tap help stop when the screen locks or the session ends."),13,MUTED,false),12);
 
         roles.setOnCheckedChangeListener((group,id)->{message=t("Choose a new help session.");refresh();});
         connect.setOnClickListener(v->begin());
@@ -202,7 +212,7 @@ public final class MainActivity extends Activity {
         refresh();
         if(join!=null){
             roles.check(join.parent?parent.getId():helper.getId());
-            familySession=true;
+            familySession=true;other=join.other;
             beginSession(join.parent,"",join);
         }
     }
@@ -213,11 +223,12 @@ public final class MainActivity extends Activity {
         final boolean role=isParent();
         String supplied=codeInput.getText().toString().replace(" ","").replace("-","").toUpperCase(Locale.US);
         if(!role && !supplied.matches("[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{12}")) {toast(t("Enter the 12-character help code."));return;}
-        familySession=false;
+        familySession=false;other="";
         beginSession(role,supplied,null);
     }
     private void beginSession(boolean role,String supplied,FamilyJoin join){
         photos.clear();selectedPhoto=0;showPhoto();
+        askedConsent=false;openedRemote=false;
         screenView.setImageDrawable(null);photoInfo.setText("");
         message=t("Connecting to ParentHelper. The free relay may take a moment to wake.");
         final long g=++generation;
@@ -228,7 +239,11 @@ public final class MainActivity extends Activity {
                     Bitmap bmp=Images.preview(bytes);
                     if(bmp!=null)ui.post(()->{
                         SessionClient c=current;
-                        if(g==generation && c!=null && c.approved && c.screen) screenView.setImageBitmap(bmp);
+                        if(g==generation && c!=null && c.approved && c.screen) {
+                            screenView.setImageBitmap(bmp);
+                            if(!openedRemote){openedRemote=true;openRemote();}
+                            if(remote!=null)remote.frame(bmp);
+                        }
                         else bmp.recycle();
                     });
                 } else if(type==SessionClient.PHOTO){
@@ -289,21 +304,61 @@ public final class MainActivity extends Activity {
     private void startScreen(){
         if(!sessionOwn(current)||screenRequest||ScreenShareService.running)return;
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},5);toast(t("Allow notifications, then tap Share my screen again."));return;
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},5);return;
         }
         if(!ScreenShareService.notificationsAvailable(this)){toast(t("Enable ParentHelper notifications before screen sharing."));return;}
-        new AlertDialog.Builder(this).setTitle(t("Start live screen sharing?"))
-            .setMessage(t("Your helper can see the screen you select. Close private apps first. You can stop at any time; no remote touches are allowed."))
-            .setNegativeButton(t("Cancel"),null)
-            .setPositiveButton(t("Continue"),(d,w)->{
-                if(!sessionOwn(current))return;
-                try {
-                    MediaProjectionManager mgr=getSystemService(MediaProjectionManager.class);
-                    screenRequest=true;
-                    startActivityForResult(mgr.createScreenCaptureIntent(),41);
-                    refresh();
-                }catch(RuntimeException e){screenRequest=false;toast(t("Screen sharing is unavailable."));}
-            }).show();
+        askConsent();
+    }
+    /** The parent's one decision, as two big buttons. Android's own screen-sharing prompt still follows. */
+    private void askConsent(){
+        SessionClient s=current;
+        if(!sessionOwn(s)||(consent!=null&&consent.isShowing()))return;
+        boolean tap=s.controlSupported&&RemoteControlService.ready();
+        LinearLayout box=panel();box.setPadding(dp(22),dp(22),dp(22),dp(22));
+        TextView heart=text("♡",54,GREEN,true);heart.setGravity(Gravity.CENTER);add(box,heart,0);
+        if(!other.isEmpty()){TextView name=text(other,30,INK,true);name.setGravity(Gravity.CENTER);add(box,name,0);}
+        TextView ask=text(t(tap?"Let them see and tap this phone?":"Let them see this phone?"),23,INK,true);
+        ask.setGravity(Gravity.CENTER);add(box,ask,6);
+        TextView note=text(t(tap?"They will see your screen and can tap, scroll and type. Press the red ✕ at any time to stop.":
+            "They will see your screen but cannot touch it. You can stop at any time."),16,MUTED,false);
+        note.setGravity(Gravity.CENTER);add(box,note,10);
+        Dialog d=new Dialog(this);consent=d;d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        Button yes=button("✓  "+t("Allow"),GREEN,WHITE);yes.setTextSize(26);yes.setMinHeight(dp(92));add(box,yes,20);
+        yes.setOnClickListener(v->{d.dismiss();requestCapture(s,tap);});
+        Button no=button("✕  "+t("Decline"),Color.rgb(175,48,51),WHITE);no.setTextSize(26);no.setMinHeight(dp(92));add(box,no,12);
+        no.setOnClickListener(v->d.dismiss());
+        if(tap){Button look=secondary(t("Only let them look"));add(box,look,12);look.setOnClickListener(v->{d.dismiss();requestCapture(s,false);});}
+        ScrollView scroll=new ScrollView(this);scroll.addView(box);d.setContentView(scroll);
+        if(d.getWindow()!=null){d.getWindow().setBackgroundDrawable(bg(WHITE,24));d.getWindow().setLayout(-1,-2);}
+        d.show();
+    }
+    private void requestCapture(SessionClient s,boolean control){
+        if(!sessionOwn(s)||screenRequest||ScreenShareService.running)return;
+        try {
+            MediaProjectionManager mgr=getSystemService(MediaProjectionManager.class);
+            // Android 14+ can share a single app; taps need the whole screen to line up.
+            Intent ask=Build.VERSION.SDK_INT>=34?
+                mgr.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay()):
+                mgr.createScreenCaptureIntent();
+            screenRequest=true;wantControl=control;
+            startActivityForResult(ask,41);
+            refresh();
+        }catch(RuntimeException e){screenRequest=false;toast(t("Screen sharing is unavailable."));}
+    }
+    @Override public void onRequestPermissionsResult(int req,String[] names,int[] results){
+        super.onRequestPermissionsResult(req,names,results);
+        if(req==5&&results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)startScreen();
+    }
+    private void openRemote(){
+        if(isFinishing()||current==null||current.parent||!current.screen)return;
+        if(remote==null)remote=new RemoteScreenDialog(this,new RemoteScreenDialog.Actions(){
+            @Override public void send(RemoteInput input){SessionClient s=current;if(s!=null)s.sendInput(input);}
+            @Override public void end(){MainActivity.this.end(t("You ended the help session."));}
+        });
+        android.graphics.drawable.Drawable now=screenView.getDrawable();
+        if(now instanceof android.graphics.drawable.BitmapDrawable)
+            remote.frame(((android.graphics.drawable.BitmapDrawable)now).getBitmap());
+        remote.show();refresh();
     }
 
     @Override protected void onActivityResult(int req,int result,Intent data){
@@ -320,7 +375,7 @@ public final class MainActivity extends Activity {
         }else if(req==41){
             screenRequest=false;
             if(result==RESULT_OK && data!=null && sessionOwn(current)){
-                try{startForegroundService(new Intent(this,ScreenShareService.class).putExtra("projection",data));}
+                try{startForegroundService(new Intent(this,ScreenShareService.class).putExtra("projection",data).putExtra("control",wantControl));}
                 catch(RuntimeException e){toast(t("Could not start screen sharing. Try again."));}
             }
             refresh();
@@ -390,10 +445,21 @@ public final class MainActivity extends Activity {
         visible(screenStart,approved&&par&&!ScreenShareService.running);
         screenStart.setEnabled(!screenRequest);
         visible(screenStop,approved&&par&&ScreenShareService.running);
+        visible(setup,approved&&par&&!ScreenShareService.running&&!RemoteControlService.ready());
+        // After approval, go straight to the one question that matters.
+        if(approved&&par&&s.controlSupported&&!askedConsent&&!sending){askedConsent=true;startScreen();}
+        if(!(approved&&par)&&consent!=null){consent.dismiss();consent=null;}
         visible(helperCard,approved&&!par);
         boolean view=approved&&!par&&s.screen;
         visible(screenCard,view);
-        if(!view)screenView.setImageDrawable(null);
+        if(view){
+            screenTitle.setText(t(s.control?"Live screen • you can tap":"Live screen • view only"));
+            visible(screenInfo,screenView.getDrawable()==null);
+            if(remote!=null)remote.update(s.control,s.guard);
+        }else{
+            screenView.setImageDrawable(null);openedRemote=false;
+            if(remote!=null){remote.dismiss();remote=null;}
+        }
         visible(photosCard,!par&&(approved||!photos.isEmpty()));
         boolean has=!photos.isEmpty();
         visible(photoView,has);visible(prev,has);visible(next,has);visible(save,has);visible(share,has);visible(clear,has);
@@ -414,6 +480,8 @@ public final class MainActivity extends Activity {
             SessionClient s=current;current=null;++generation;if(s!=null)s.stop();
             stopService(new Intent(this,ScreenShareService.class));
         }
+        if(consent!=null)consent.dismiss();
+        if(remote!=null)remote.dismiss();
         ui.removeCallbacks(ticker);super.onDestroy();
     }
 }

@@ -1,6 +1,10 @@
 # ParentHelper — consent-based family assistance POC
 
-One Android APK for a family member who needs help and a trusted helper in another location. The first version implements selected photo sharing and live, view-only screen assistance. It does not implement remote touches, control of other apps, remote microphone, unattended access, background photo collection or private chat access.
+One Android APK for a family member who needs help and a trusted helper in another location.
+
+**V5 adds tap help:** in a session the family member approves on their own phone, the helper can see the screen and tap, scroll, type and use Back/Home. There is no unattended access, microphone or camera access, background photo collection, or automatic approval of Android prompts.
+
+Start with [TESTING.md](TESTING.md). V5 has not yet been tested on a physical phone. The V1–V4 sections below are history; where they say touch is not possible, V5 replaces them.
 
 ## Two-phone test
 
@@ -59,3 +63,46 @@ and `PARENTHELPER_FIREBASE_DATABASE_URL` in FIREBASE_SETUP.md.
 - Both phones must use V4 to negotiate a 60-minute ParentHelper session. Earlier APKs retain the 20-minute limit. During the final 10 minutes, the family member can explicitly approve another 60 minutes; the helper cannot renew. Both can stop immediately. Disconnect, screen lock and Android permission requirements remain unchanged.
 - The family home has an explicit button to open the official TeamViewer QuickSupport app (family member) or TeamViewer Remote Control app (helper). This is a separate attended workflow, not an automatic connection or remote-control implementation in ParentHelper. Install and operate the third-party apps according to the vendor's own terms and consent prompts; their availability and device support may differ by phone. Ending ParentHelper does not end a separate TeamViewer session; close it within TeamViewer.
 - No arbitrary remote app launches, touch events, camera capture, or commands are added to the relay.
+
+## V5 preview — tap help
+
+**How it works.** The parent's phone runs an Android accessibility service, `RemoteControlService`. The person enables it once in Android settings. It uses `dispatchGesture` for touches, `performGlobalAction` for Back/Home/Recents/Notifications, and `ACTION_SET_TEXT` for typing. Screen pictures still come from MediaProjection after Android's own prompt.
+
+**What must be true before a touch happens**
+
+1. The devices are paired, or a one-time code was used.
+2. The parent approved this session.
+3. The parent pressed the green ✓ on the "see and tap" screen.
+4. The parent accepted Android's screen-sharing prompt, and sharing is still running.
+5. The relay has touch switched on for this session, and the command matches a strict format.
+6. The parent's phone rechecks the screen immediately before acting.
+
+**What the helper cannot do**
+
+| On screen | Helper |
+| --- | --- |
+| Password box focused, known payment/bank app, or lock screen | Sees nothing, cannot touch |
+| Permission or install prompt, or ParentHelper itself | Sees it, cannot touch (Home and Recents still work) |
+| Everything else, including Android Settings | Sees and touches |
+
+App matching is a best-effort list in `ScreenPolicy.java`; add any bank app your family uses. These protections need tap help to be enabled. Without it, sharing is view-only as in V4 and relies on each app's own secure-window flag.
+
+**Stopping.** A red ✕ floats over every app and ends the whole session. Locking the phone, the notification's Stop button, or the helper's ✕ also stop it. Nothing reconnects on its own.
+
+**Accessibility data.** Outside a session the service asks Android for no events. During one, it looks at which app is open and whether a password box is focused. It reads a text box only to insert or delete what the helper typed. None of this is stored or logged. The relay forwards typed text in memory, over TLS, but is not end-to-end encrypted: do not type passwords.
+
+**Protocol 3.** Clients send `X-ParentHelper-Session: 3`. Both sides must support it; a V4 phone gets the V4 behaviour. New relay with V4 phones works. A V5 phone on the old relay falls back to 20-minute view-only sessions, so deploy the relay first.
+
+| Direction | Messages |
+| --- | --- |
+| Parent to helper | `control_on`, `control_off`, `guard:open`, `guard:look`, `guard:hidden` |
+| Helper to parent | `ack`, `input:tap`, `input:hold`, `input:swipe`, `input:back`, `input:home`, `input:recents`, `input:notifications`, `input:enter`, `input:delete`, `input:type` |
+
+**Data use.** Render's free Hobby plan includes 5 GB of outbound traffic a month. Without a payment method, going over it stops the service, including pairing and requests, until the next month. V5 therefore sends about 3 pictures a second for four seconds after a touch and about 1 a second otherwise, and only when the screen changes. Watch the usage graph in the Render dashboard.
+
+**Also fixed in V5**
+
+- Turning either phone no longer ends the session.
+- The last picture after a change is no longer skipped, which could leave the helper looking at an old screen.
+- Android 8–10 capture now includes the navigation bar area, so positions line up.
+- On Android 14+, the prompt asks for the whole screen instead of a single app.

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tap_help_label">ParentHelper tap help</string>
+    <string name="tap_help_summary">Lets a helper you approve tap for you</string>
+    <string name="tap_help_description">Lets a family helper tap, scroll and type on this phone, only during a help session you allow. A red ✕ button stays on screen: press it to stop at once. Payment apps and password boxes are hidden from the helper. Nothing from your screen is saved.</string>
+</resources>

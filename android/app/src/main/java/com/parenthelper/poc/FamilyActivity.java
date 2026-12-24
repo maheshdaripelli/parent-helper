@@ -199,7 +199,7 @@ public final class FamilyActivity extends Activity {
             JSONObject request=result.optJSONObject("outgoing");
             if(request!=null){
                 String phase=request.optString("status");
-                if(phase.equals("accepted")&&request.has("key")){openSession(false,request);return;}
+                if(phase.equals("accepted")&&request.has("key")){openSession(false,request,request.optString("parent_name"));return;}
                 if(phase.equals("declined")||phase.equals("expired")||phase.equals("ended")){
                     outgoing="";notice=t("Help request "+phase+". You can send another request.");
                 }else notice=t("Waiting for your family member to allow help…");
@@ -247,7 +247,7 @@ public final class FamilyActivity extends Activity {
                 add(c,centered(r.optString("helper_name"),30,INK,true),2);
                 add(c,centered(t("Wants to help you"),21,INK,true),2);
                 add(c,centered(t("Allow help for up to 60 minutes? Nothing is shared until you choose to share photos or your screen."),16,MUTED,false),14);
-                add(c,decision("✓",t("Allow"),true,()->task(t("Opening your help session…"),()->FamilyApi.call(this,"/requests/"+id+"/allow",new JSONObject()),x->openSession(true,x))),22);
+                add(c,decision("✓",t("Allow"),true,()->task(t("Opening your help session…"),()->FamilyApi.call(this,"/requests/"+id+"/allow",new JSONObject()),x->openSession(true,x,r.optString("helper_name")))),22);
                 add(c,decision("✕",t("Decline"),false,()->operation("/requests/"+id+"/decline",new JSONObject(),t("Request declined."))),12);
                 add(body,c,10);
                 return;
@@ -299,6 +299,13 @@ public final class FamilyActivity extends Activity {
                 }),8);
             }
             add(body,notifications,10);
+            LinearLayout tap=card();boolean tapOn=RemoteControlService.enabled(this);
+            add(tap,text(tapOn?"✓  "+t("Tap help is ready"):t("Set up tap help"),18,INK,true),0);
+            if(!tapOn){
+                add(tap,text(t("Do this once, together, so your helper can tap for you."),16,MUTED,false),6);
+                add(tap,button(t("Set up tap help"),true,()->ControlSetup.open(this)),10);
+            }
+            add(body,tap,10);
         }else{
             add(body,text(t("My family devices"),24,INK,true),6);
             if(!outgoing.isEmpty()){
@@ -360,14 +367,17 @@ public final class FamilyActivity extends Activity {
             notice=t("Phone set up. Pair your family once.");enablePush(true);refresh(true);
         });
     }
-    private void openSession(boolean parent,JSONObject result) throws Exception{
+    private void openSession(boolean parent,JSONObject result,String other) throws Exception{
         String code=result.getString("code"),key=result.getString("key");
         if(!code.matches("[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{12}")||!key.matches("[A-Za-z0-9_-]{43}"))throw new java.io.IOException("Invalid session response.");
         if(!active){notice=t("Return to ParentHelper to start a new request.");status.setText(t(notice));return;}
-        MainActivity.handoff=new MainActivity.FamilyJoin(parent,code,key);
+        MainActivity.handoff=new MainActivity.FamilyJoin(parent,code,key,other);
         startActivity(new Intent(this,MainActivity.class));finish();
     }
-    @Override protected void onResume(){super.onResume();if(languagePending)return;active=true;ui.removeCallbacks(poll);ui.post(poll);enablePush(false);}
+    @Override protected void onResume(){super.onResume();if(languagePending)return;
+        // Coming back from Android settings: show the new tap help status.
+        if(!active&&state!=null&&!busy)render();
+        active=true;ui.removeCallbacks(poll);ui.post(poll);enablePush(false);}
     @Override protected void onPause(){active=false;ui.removeCallbacks(poll);super.onPause();}
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);refresh(true);}
     @Override protected void onDestroy(){destroyed=true;active=false;ui.removeCallbacks(poll);worker.shutdownNow();super.onDestroy();}

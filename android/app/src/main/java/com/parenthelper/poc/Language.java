@@ -232,6 +232,42 @@ final class Language {
         TELUGU.put("Open TeamViewer", "TeamViewer తెరవండి");
         TELUGU.put("Open Google Play to install the support app.", "సహాయ యాప్‌ను ఇన్‌స్టాల్ చేయడానికి Google Play తెరవండి.");
         TELUGU.put("This is a separate app. End remote support inside that app.", "ఇది ప్రత్యేక యాప్. సహాయం ముగించడానికి ఆ యాప్‌లోనే ఆపండి.");
+        TELUGU.put("Stop help now", "సహాయం ఇప్పుడే ఆపండి");
+        TELUGU.put("Your family member's screen", "మీ కుటుంబ సభ్యుడి స్క్రీన్");
+        TELUGU.put("Close full screen", "పూర్తి స్క్రీన్ మూసివేయండి");
+        TELUGU.put("Open full screen", "పూర్తి స్క్రీన్‌లో చూడండి");
+        TELUGU.put("Back", "వెనక్కి");
+        TELUGU.put("Home", "హోమ్");
+        TELUGU.put("Recent apps", "ఇటీవలి యాప్‌లు");
+        TELUGU.put("Notifications", "నోటిఫికేషన్లు");
+        TELUGU.put("Type", "టైప్ చేయండి");
+        TELUGU.put("First tap a text box on their screen", "ముందుగా వారి స్క్రీన్‌పై టెక్స్ట్ బాక్స్ నొక్కండి");
+        TELUGU.put("Type on their phone", "వారి ఫోన్‌లో టైప్ చేయండి");
+        TELUGU.put("Delete one letter on their phone", "వారి ఫోన్‌లో ఒక అక్షరం తొలగించండి");
+        TELUGU.put("Press Enter on their phone", "వారి ఫోన్‌లో Enter నొక్కండి");
+        TELUGU.put("Private screen. Only they can see it.", "ఇది వ్యక్తిగత స్క్రీన్. వారికి మాత్రమే కనిపిస్తుంది.");
+        TELUGU.put("View only", "చూడటం మాత్రమే");
+        TELUGU.put("Ask them to tap this one, or press Home.", "దీన్ని వారినే నొక్కమని చెప్పండి, లేదా హోమ్ నొక్కండి.");
+        TELUGU.put("You can tap and scroll", "మీరు నొక్కవచ్చు, స్క్రోల్ చేయవచ్చు");
+        TELUGU.put("You can now tap and scroll on their phone.", "ఇప్పుడు మీరు వారి ఫోన్‌లో నొక్కవచ్చు, స్క్రోల్ చేయవచ్చు.");
+        TELUGU.put("Tap help is off. You can only look.", "టచ్ సహాయం ఆగింది. మీరు చూడగలరు మాత్రమే.");
+        TELUGU.put("Live screen • you can tap", "లైవ్ స్క్రీన్ • మీరు నొక్కవచ్చు");
+        TELUGU.put("Turn on tap help?", "టచ్ సహాయం ఆన్ చేయాలా?");
+        TELUGU.put("ParentHelper uses Android's Accessibility service so a helper you approve can tap, scroll and type on this phone. To keep you safe it also checks which app is open, and hides payment apps and password boxes. It works only during a session you allow. Nothing from the screen is saved. You can turn it off in Settings at any time.", "మీరు అనుమతించిన సహాయకుడు ఈ ఫోన్‌లో నొక్కడానికి, స్క్రోల్ చేయడానికి, టైప్ చేయడానికి ParentHelper Android Accessibility సేవను వాడుతుంది. మీ భద్రత కోసం ఏ యాప్ తెరిచి ఉందో చూసి, చెల్లింపు యాప్‌లను, పాస్‌వర్డ్ బాక్సులను దాచుతుంది. మీరు అనుమతించిన సెషన్‌లో మాత్రమే పనిచేస్తుంది. స్క్రీన్‌లోనిది ఏదీ సేవ్ కాదు. సెట్టింగ్‌లలో ఎప్పుడైనా ఆఫ్ చేయవచ్చు.");
+        TELUGU.put("Switch is greyed out", "స్విచ్ పనిచేయడం లేదు");
+        TELUGU.put("On the next screen tap the three dots at the top, then Allow restricted settings. Then come back and turn on tap help.", "తర్వాతి స్క్రీన్‌లో పైన ఉన్న మూడు చుక్కలు నొక్కి, Allow restricted settings ఎంచుకోండి. తర్వాత తిరిగి వచ్చి టచ్ సహాయం ఆన్ చేయండి.");
+        TELUGU.put("Open Settings, then Accessibility, then ParentHelper.", "Settings, తర్వాత Accessibility, తర్వాత ParentHelper తెరవండి.");
+        TELUGU.put("Your approved helper can see and tap this phone.", "మీరు అనుమతించిన సహాయకుడు ఈ ఫోన్‌ను చూడగలరు, నొక్కగలరు.");
+        TELUGU.put("Your helper sees and taps only what you allow. Press the red ✕ to stop.", "మీరు అనుమతించినది మాత్రమే సహాయకుడు చూడగలరు, నొక్కగలరు. ఆపడానికి ఎర్రటి ✕ నొక్కండి.");
+        TELUGU.put("Set up tap help", "టచ్ సహాయం సెటప్ చేయండి");
+        TELUGU.put("Tap help is ready", "టచ్ సహాయం సిద్ధంగా ఉంది");
+        TELUGU.put("Do this once, together, so your helper can tap for you.", "సహాయకుడు మీ కోసం నొక్కగలిగేలా, ఇద్దరూ కలిసి ఒక్కసారి ఇది చేయండి.");
+        TELUGU.put("Help works only during a session you allow. Sharing and tap help stop when the screen locks or the session ends.", "మీరు అనుమతించిన సెషన్‌లో మాత్రమే సహాయం పనిచేస్తుంది. స్క్రీన్ లాక్ అయినా, సెషన్ ముగిసినా షేరింగ్, టచ్ సహాయం ఆగిపోతాయి.");
+        TELUGU.put("Let them see and tap this phone?", "వారు ఈ ఫోన్ చూసి, నొక్కడానికి అనుమతి ఇవ్వాలా?");
+        TELUGU.put("Let them see this phone?", "వారు ఈ ఫోన్ చూడటానికి అనుమతి ఇవ్వాలా?");
+        TELUGU.put("They will see your screen and can tap, scroll and type. Press the red ✕ at any time to stop.", "వారు మీ స్క్రీన్ చూడగలరు, నొక్కగలరు, స్క్రోల్ చేయగలరు, టైప్ చేయగలరు. ఆపడానికి ఎప్పుడైనా ఎర్రటి ✕ నొక్కండి.");
+        TELUGU.put("They will see your screen but cannot touch it. You can stop at any time.", "వారు మీ స్క్రీన్ చూడగలరు, కానీ నొక్కలేరు. మీరు ఎప్పుడైనా ఆపవచ్చు.");
+        TELUGU.put("Only let them look", "చూడటానికి మాత్రమే అనుమతి");
     }
     private Language(){}
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("app_preferences",Context.MODE_PRIVATE);}

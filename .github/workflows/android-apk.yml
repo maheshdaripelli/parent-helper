@@ -1,7 +1,7 @@
 name: Build ParentHelper Android APK
 on:
   push:
-    branches: [main, family-v2-preview]
+    branches: [main, family-v2-preview, v5-tap-help]
     paths:
       - 'android/**'
       - 'relay/**'
@@ -43,9 +43,20 @@ jobs:
         run: |
           python -m pip install -r relay/requirements.txt -r relay/requirements-test.txt
           cd relay && python -m unittest -v
-      - name: Compile and lint Android app
+      - name: Use the saved signing key (if available)
+        env:
+          ANDROID_SIGNING_KEYSTORE: ${{ secrets.ANDROID_SIGNING_KEYSTORE }}
+        run: |
+          if [ -n "$ANDROID_SIGNING_KEYSTORE" ]; then
+            mkdir -p "$HOME/.android"
+            printf '%s' "$ANDROID_SIGNING_KEYSTORE" | base64 -d > "$HOME/.android/debug.keystore"
+            echo "Using the saved key: this APK can update earlier ones signed with it."
+          else
+            echo "::warning::No saved signing key. Phones must uninstall the previous ParentHelper before installing this APK. See TESTING.md."
+          fi
+      - name: Test, compile and lint Android app
         working-directory: android
-        run: gradle --no-daemon assembleDebug lintDebug
+        run: gradle --no-daemon testDebugUnitTest assembleDebug lintDebug
       - name: Verify signed APK and package
         run: |
           mkdir -p dist
@@ -56,7 +67,7 @@ jobs:
           (cd dist && sha256sum ParentHelper-POC.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: ParentHelper-V2-Preview-Installer
+          name: ParentHelper-V5-Preview-Installer
           path: dist/
           if-no-files-found: error
           retention-days: 30

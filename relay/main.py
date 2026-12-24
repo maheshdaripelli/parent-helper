@@ -1,4 +1,9 @@
-"""Consent-based family assistance. Session-only relay; no stored media or remote commands."""
+"""Consent-based family assistance. Session-only relay; no stored media.
+
+Touch input is forwarded only while the family member has switched it on from
+their own phone, in an approved session, with their screen being shared. The
+family member's phone checks every input again before acting on it.
+"""
 import asyncio
 import re
 import secrets
@@ -20,6 +25,14 @@ MAX_ROOMS = 32
 MAX_IMAGE = 2_000_000
 SCREEN = 1
 PHOTO = 2
+# Everything a helper can ask for. There is no command to open apps, approve
+# prompts, read files, use the camera, or start sharing.
+INPUT_RE = re.compile(
+    r"input:(?:(?:tap|hold)(?::[0-9]{1,4}){4}|swipe(?::[0-9]{1,4}){7}"
+    r"|back|home|recents|notifications|enter|delete|type:[^\x00-\x1f\x7f]{1,500})")
+INPUT_RATE = 20
+INPUT_BURST = 30
+GUARDS = ("guard:open", "guard:look", "guard:hidden")
 
 class JoinRequest(BaseModel):
     code: str = Field(max_length=24)
@@ -39,6 +52,11 @@ class Room:
     parent_v2: bool = False
     helper_v2: bool = False
     session_duration: float = 0
+    parent_v3: bool = False
+    helper_v3: bool = False
+    control: bool = False
+    input_tokens: float = INPUT_BURST
+    input_time: float = 0
     parent_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     helper_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
@@ -59,7 +77,7 @@ def create_app(wait=WAIT, duration=DURATION, family_components=None):
 
     @app.get("/health")
     async def health():
-        return {"status":"ok", "service":"parent-helper", "family_requests":family_components is not None, "session_protocol":2}
+        return {"status":"ok", "service":"parent-helper", "family_requests":family_components is not None, "session_protocol":3}
 
     def make_room(preapproved=False):
         prune()
@@ -106,6 +124,34 @@ def create_app(wait=WAIT, duration=DURATION, family_components=None):
         message = "approved:"+str(int(room.session_duration)) if modern else "approved"
         await text_to(room,"parent",message)
         await text_to(room,"helper",message)
+        if room.parent_v3 and room.helper_v3:
+            # Capability only. Touch stays off until the parent sends control_on.
+            await text_to(room,"parent","control_supported")
+            await text_to(room,"helper","control_supported")
+
+    def input_allowed(room):
+        now = time.monotonic()
+        room.input_tokens = min(INPUT_BURST, room.input_tokens + (now-room.input_time)*INPUT_RATE)
+        room.input_time = now
+        if room.input_tokens < 1:
+            return False
+        room.input_tokens -= 1
+        return True
+
+    async def from_helper(room, command):
+        """Handle one helper message. False closes the session."""
+        if command is None or not (room.approved and room.parent_v3 and room.helper_v3):
+            return False
+        if command == "ack":
+            if room.screen:
+                await text_to(room,"parent","ack")
+            return True
+        if not INPUT_RE.fullmatch(command):
+            return False
+        # Input can cross with the parent switching touch off: drop it silently.
+        if room.control and room.screen and input_allowed(room):
+            await text_to(room,"parent",command)
+        return True
 
     async def binary_to_helper(room, frame):
         if room.helper is None:
@@ -119,6 +165,7 @@ def create_app(wait=WAIT, duration=DURATION, family_components=None):
         room.closed = True
         room.approved = False
         room.screen = False
+        room.control = False
         rooms.pop(room.code, None)
         # Notify both devices before waiting for either WebSocket close handshake.
         # An intermediary may delay the first peer's transport close.
@@ -144,13 +191,16 @@ def create_app(wait=WAIT, duration=DURATION, family_components=None):
         if role == "helper" and room.parent is None:
             await ws.close(code=1008)
             return
-        modern = ws.headers.get("x-parenthelper-session") == "2"
+        protocol = ws.headers.get("x-parenthelper-session")
+        modern = protocol in ("2","3")
         if role=="parent":
             room.parent = ws
             room.parent_v2 = modern
+            room.parent_v3 = protocol == "3"
         else:
             room.helper = ws
             room.helper_v2 = modern
+            room.helper_v3 = protocol == "3"
         try:
             await ws.accept()
             if role=="parent":
@@ -178,8 +228,9 @@ def create_app(wait=WAIT, duration=DURATION, family_components=None):
                 if command == "stop":
                     break
                 if role=="helper":
-                    # The helper cannot issue device commands, touch events or file requests.
-                    break
+                    if not await from_helper(room, command):
+                        break
+                    continue
                 if command == "approve" and room.helper is not None and not room.approved:
                     await approve_room(room)
                 elif command == "renew" and room.approved and room.parent_v2 and room.helper_v2:
@@ -200,7 +251,16 @@ def create_app(wait=WAIT, duration=DURATION, family_components=None):
                     await text_to(room,"helper","screen_on")
                 elif command == "screen_off" and room.approved:
                     room.screen=False
+                    room.control=False
                     await text_to(room,"helper","screen_off")
+                elif command in ("control_on","control_off") and room.approved and room.parent_v3 and room.helper_v3:
+                    wanted = command == "control_on" and room.screen
+                    if wanted != room.control:
+                        room.control = wanted
+                        await text_to(room,"helper",command)
+                elif command in GUARDS and room.approved and room.parent_v3 and room.helper_v3:
+                    if room.screen:
+                        await text_to(room,"helper",command)
                 elif frame is not None and room.approved and 5 <= len(frame) <= MAX_IMAGE+1:
                     kind=frame[0]
                     # JPEG only; no generic file transfer or remotely requested content.
