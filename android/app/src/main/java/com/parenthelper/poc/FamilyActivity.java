@@ -75,8 +75,7 @@ public final class FamilyActivity extends Activity {
         if(Build.VERSION.SDK_INT>=35)scroll.setOnApplyWindowInsetsListener((v,insets)->{
             android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars());
             v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;});
-        add(root,text("ParentHelper",32,INK,true),0);
-        add(root,text("Help your family, wherever you are.",16,MUTED,false),4);
+        add(root,BrandHeader.create(this,INK,MUTED),0);
         status=text("",16,MUTED,false);add(root,status,16);
         body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);add(root,body,4);
         render();

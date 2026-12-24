@@ -87,8 +87,7 @@ public final class MainActivity extends Activity {
             android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars());
             v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;
         });
-        add(root,text("ParentHelper",31,INK,true),0);
-        add(root,text("Help your family, wherever you are.",15,MUTED,false),3);
+        add(root,BrandHeader.create(this,INK,MUTED),0);
         LinearLayout live=panel();
         status=text("Ready",23,GREEN,true);detail=text(message,16,MUTED,false);
         add(live,status,0);add(live,detail,6);
