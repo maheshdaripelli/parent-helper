@@ -145,6 +145,17 @@ def firebase_components():
         admin = firebase_admin.initialize_app(account)
         store = FirestoreStore(firestore.client(app=admin))
 
+    # FCM validation only: no notification is sent, no device is targeted.
+    # A failed check is reported without printing credentials or tokens.
+    try:
+        messaging.send(messaging.Message(
+            topic="parenthelper-config-validation",
+            data={"validation": "dry_run"},
+        ), dry_run=True, app=admin)
+        print("ParentHelper FCM dry-run: passed", flush=True)
+    except Exception as e:
+        print("ParentHelper FCM dry-run: failed ("+type(e).__name__+")", flush=True)
+
     def notify(push, request_id, helper_name):
         # FCM token is never shared with another installation. Payload is just a
         # user-visible invitation; no session keys or media are sent in a push.
@@ -257,6 +268,21 @@ def router(store, notify: Callable, new_room: Callable, close_room: Callable):
                 fail(429, "POC device limit reached.")
             state["devices"][device_id] = {"name":name, "role":body.role, "hash":digest(private), "push":""}
             return {"credential":device_id+"."+private, "name":name, "role":body.role}
+        return await atom(operation)
+
+    @api.post("/forget")
+    async def forget(authorization: str = Header(default="")):
+        # A device can remove its own registration once all pairings are
+        # revoked. This never deletes another installation or shared media.
+        def operation(state):
+            uid, _ = auth(state, authorization)
+            if any(uid in (link["parent"], link["helper"]) for link in state["links"].values()):
+                fail(409, "Remove your paired links before forgetting this device.")
+            for code, invite in list(state["invites"].items()):
+                if uid in (invite["parent"], invite.get("helper")):
+                    del state["invites"][code]
+            del state["devices"][uid]
+            return {"ok":True}
         return await atom(operation)
 
     @api.post("/push")

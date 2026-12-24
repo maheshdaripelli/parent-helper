@@ -124,3 +124,9 @@ existing, dedicated Realtime Database instead.
 V2 uses the Firebase-registered application ID `com.parent.helper.app`. It
 is a separate Android installation from V1 (`com.parenthelper.poc`); pair
 V2 devices fresh. The Java source namespace is unchanged.
+
+The backend performs one FCM dry-run at startup (no notification is sent).
+Render logs report only whether validation passed. The self-authenticated
+`POST /family/forget` endpoint removes the caller's own enrollment after all
+its paired links have been revoked, which also enables clean synthetic smoke
+tests. It cannot remove a different device.

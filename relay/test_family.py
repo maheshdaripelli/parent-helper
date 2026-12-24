@@ -88,6 +88,14 @@ class FamilyTests(unittest.TestCase):
                 self.assertEqual(h.receive_bytes(),b"\x02\xff\xd8test\xff\xd9")
                 h.send_text("tap:1,1")
                 self.assertEqual(p.receive_text(),"ended")
+    def test_forget_own_device_requires_no_pairings(self):
+        link=self.pair()
+        self.assertEqual(self.post("/forget",self.helper).status_code,409)
+        self.assertEqual(self.post("/revoke",self.helper,{"link":link}).status_code,200)
+        self.assertEqual(self.post("/forget",self.helper).status_code,200)
+        self.assertEqual(self.get("/state",self.helper).status_code,401)
+        self.assertEqual(self.get("/state",self.parent).status_code,200)
+
     def test_no_push_token_no_request(self):
         link=self.pair()
         self.post("/push",self.parent,{"push":""})
