@@ -68,7 +68,10 @@ class RealtimeTests(unittest.TestCase):
             self.assertEqual(c.post("/family/confirm",headers=parent,json={"code":code}).status_code,200)
             link=c.get("/family/state",headers=helper).json()["links"][0]["id"]
             rid=c.post("/family/request",headers=helper,json={"link":link}).json()["id"]
-            self.assertEqual(notifications,[("test-only",rid,"Mahesh")])
+            self.assertEqual(len(notifications),2)
+            self.assertEqual(notifications[0][0::2],("test-only","Mahesh"))
+            self.assertEqual(notifications[0][3],"pairing")
+            self.assertEqual(notifications[1],("test-only",rid,"Mahesh"))
             self.assertNotIn("key",c.get("/family/requests/"+rid,headers=helper).json())
             self.assertEqual(c.post("/family/requests/"+rid+"/allow",headers=helper,json={}).status_code,403)
             self.assertEqual(c.post("/family/requests/"+rid+"/decline",headers=parent,json={}).status_code,200)

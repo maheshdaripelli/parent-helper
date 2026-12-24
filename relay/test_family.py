@@ -27,6 +27,7 @@ class FamilyTests(unittest.TestCase):
         self.assertEqual(self.post("/claim",self.helper,{"code":code}).status_code,200)
         self.assertEqual(self.get("/state",self.helper).json()["links"],[])
         self.assertEqual(self.post("/confirm",self.parent,{"code":code}).status_code,200)
+        self.pushes.clear()
         return self.get("/state",self.helper).json()["links"][0]["id"]
     def request(self):
         link=self.pair()
@@ -46,6 +47,31 @@ class FamilyTests(unittest.TestCase):
         self.assertEqual(self.get("/state",self.helper).json()["links"],[])
         self.assertEqual(self.post("/confirm",self.parent,{"code":code}).status_code,200)
         self.assertEqual(self.post("/confirm",self.parent,{"code":code}).status_code,404)
+    def test_pairing_push_is_review_only_and_decline_is_parent_only(self):
+        code=self.post("/invite",self.parent).json()["code"]
+        result=self.post("/claim",self.helper,{"code":code})
+        self.assertTrue(result.json()["pairing_notification_sent"])
+        self.assertEqual(len(self.pushes),1)
+        push,marker,name,kind=self.pushes[0]
+        self.assertEqual((push,name,kind),("synthetic-token","Mahesh","pairing"))
+        self.assertRegex(marker,r"^[0-9a-f]{48}$")
+        self.assertNotIn(code,marker)
+        self.assertEqual(self.get("/state",self.helper).json()["links"],[])
+        self.assertEqual(self.post("/pairing/decline",self.helper,{"code":code}).status_code,404)
+        self.assertEqual(self.post("/pairing/decline",self.parent,{"code":code}).status_code,200)
+        self.assertEqual(self.post("/confirm",self.parent,{"code":code}).status_code,404)
+        self.assertEqual(self.get("/state",self.helper).json()["links"],[])
+
+    def test_pairing_push_failure_requires_local_review(self):
+        code=self.post("/invite",self.parent).json()["code"]
+        def notify(*a): raise RuntimeError("synthetic error")
+        with TestClient(create_app(family_components=(self.store,notify))) as c:
+            r=c.post("/family/claim",headers=self.helper,json={"code":code})
+            self.assertEqual(r.status_code,200)
+            self.assertFalse(r.json()["pairing_notification_sent"])
+            self.assertEqual(c.get("/family/state",headers=self.helper).json()["links"],[])
+            self.assertEqual(c.get("/family/state",headers=self.parent).json()["invite"]["candidate"],"Mahesh")
+
     def test_directory_survives_relay_restart(self):
         link=self.pair()
         with TestClient(create_app(family_components=(self.store,lambda *args:None))) as c:

@@ -14,13 +14,15 @@ import android.widget.*;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.messaging.FirebaseMessaging;
 import org.json.*;
+import com.google.zxing.integration.android.IntentIntegrator;
+import com.google.zxing.integration.android.IntentResult;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** One-time enrollment, saved family members, and explicit per-session review. */
 public final class FamilyActivity extends Activity {
     private final int INK=Color.rgb(28,49,44), MUTED=Color.rgb(86,112,102),
-        GREEN=Color.rgb(21,137,74), BG=Color.rgb(240,245,243), WHITE=Color.WHITE;
+        GREEN=Color.rgb(12,113,77), BG=Color.rgb(241,246,243), WHITE=Color.WHITE, RED=Color.rgb(175,48,51);
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private LinearLayout root,body;
@@ -31,6 +33,7 @@ public final class FamilyActivity extends Activity {
     private String outgoing="",notice="";
     private EditText pairInput;
     private String typedCode="";
+    private boolean showManualPairing;
     private final Runnable poll=new Runnable(){@Override public void run(){
         if(!active||destroyed)return;
         if(!busy&&!languageDialogOpen&&!FamilyApi.credential(FamilyActivity.this).isEmpty())refresh(false);
@@ -48,12 +51,57 @@ public final class FamilyActivity extends Activity {
     }
     private LinearLayout card(){
         LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(16),dp(16),dp(16),dp(16));
-        l.setBackground(bg(WHITE,18));return l;
+        l.setBackground(bg(WHITE,24));return l;
     }
     private Button button(String label,boolean green,Runnable action){
         Button b=new Button(this);b.setText(label);b.setTextSize(18);b.setAllCaps(false);b.setMinHeight(dp(60));
-        b.setTextColor(green?WHITE:INK);b.setBackgroundTintList(ColorStateList.valueOf(green?GREEN:Color.rgb(224,235,229)));
+        b.setTextColor(green?WHITE:INK);b.setBackground(bg(green?GREEN:Color.rgb(224,235,229),16));
         b.setOnClickListener(v->{if(!busy)action.run();});return b;
+    }
+    private Button decision(String symbol,String label,boolean yes,Runnable action){
+        Button b=button(symbol+"  "+label,yes,action);
+        b.setTextSize(24);b.setMinHeight(dp(84));b.setTextColor(WHITE);
+        b.setBackground(bg(yes?GREEN:RED,20));return b;
+    }
+    private TextView centered(String value,int size,int color,boolean bold){
+        TextView v=text(value,size,color,bold);v.setGravity(Gravity.CENTER);return v;
+    }
+    private void identity(LinearLayout target,String name){
+        LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);
+        String first=name.trim().isEmpty()?"?":new String(Character.toChars(name.trim().codePointAt(0)));
+        TextView avatar=centered(first.toUpperCase(java.util.Locale.ROOT),26,GREEN,true);
+        avatar.setBackground(bg(Color.rgb(218,239,226),30));
+        LinearLayout.LayoutParams a=new LinearLayout.LayoutParams(dp(58),dp(58));a.setMarginEnd(dp(13));row.addView(avatar,a);
+        LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);
+        add(labels,text(name,22,INK,true),0);
+        add(labels,text(t("Paired • help requests only"),13,MUTED,false),2);
+        row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));add(target,row,0);
+    }
+    private void scanPairing(){
+        if(busy)return;
+        try{
+            new IntentIntegrator(this).setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+                .setPrompt(t("Scan the QR code on your family member's phone."))
+                .setBeepEnabled(false).setBarcodeImageEnabled(false).setOrientationLocked(false).initiateScan();
+        }catch(RuntimeException e){showManualPairing=true;render();}
+    }
+    private void claimPairing(String code){
+        if(!PairingQr.valid(code)){notice=t("Invalid pairing QR or code.");status.setText(notice);return;}
+        if(busy){notice=t("Please wait…");status.setText(notice);return;}
+        try{
+            task(t("Please wait…"),()->FamilyApi.call(this,"/claim",FamilyApi.obj("code",code)),r->{
+                typedCode="";if(pairInput!=null)pairInput.setText("");
+                showManualPairing=false;
+                notice=r.optBoolean("pairing_notification_sent")?t("Pairing request sent. Ask your family member to tap the green check."):
+                    t("Ask your family member to open ParentHelper and tap the green check.");
+                refresh(true);
+            });
+        }catch(Exception e){error(e);}
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        IntentResult scan=IntentIntegrator.parseActivityResult(request,result,data);
+        if(scan==null){super.onActivityResult(request,result,data);return;}
+        if(scan.getContents()!=null)claimPairing(PairingQr.parse(scan.getContents()));
     }
     private EditText entry(String hint){
         EditText e=new EditText(this);e.setHint(hint);e.setTextSize(18);e.setSingleLine(true);e.setSaveEnabled(false);
@@ -189,35 +237,55 @@ public final class FamilyActivity extends Activity {
             add(body,button(t("Refresh"),true,()->refresh(true)),8);return;
         }
         if(parent){
-            add(body,text(t("Hello, %s",state.optString("name")),24,INK,true),6);
             // Push notifications never enable media. A fresh, authenticated
             // review is displayed on this screen before "Allow help".
             for(int i=0;i<incoming.length();i++){
                 JSONObject r=incoming.optJSONObject(i);if(r==null)continue;
                 String id=r.optString("id");if(!id.matches("[0-9a-f]{48}"))continue;
-                LinearLayout c=card();add(c,text(t("%s wants to help you",r.optString("helper_name")),24,INK,true),0);
-                add(c,text(t("Allow a 20-minute help session? Nothing is shared until you choose to share photos or your screen."),17,MUTED,false),8);
-                add(c,button(t("✓  Allow help"),true,()->task(t("Opening your help session…"),()->FamilyApi.call(this,"/requests/"+id+"/allow",new JSONObject()),x->openSession(true,x))),12);
-                add(c,button(t("Decline"),false,()->operation("/requests/"+id+"/decline",new JSONObject(),t("Request declined."))),6);
+                LinearLayout c=card();
+                add(c,centered("♡",54,GREEN,true),0);
+                add(c,centered(r.optString("helper_name"),30,INK,true),2);
+                add(c,centered(t("Wants to help you"),21,INK,true),2);
+                add(c,centered(t("Allow a 20-minute help session? Nothing is shared until you choose to share photos or your screen."),16,MUTED,false),14);
+                add(c,decision("✓",t("Allow"),true,()->task(t("Opening your help session…"),()->FamilyApi.call(this,"/requests/"+id+"/allow",new JSONObject()),x->openSession(true,x))),22);
+                add(c,decision("✕",t("Decline"),false,()->operation("/requests/"+id+"/decline",new JSONObject(),t("Request declined."))),12);
                 add(body,c,10);
+                return;
             }
+            JSONObject pendingInvite=state.optJSONObject("invite");
+            if(pendingInvite!=null&&!pendingInvite.optString("candidate").isEmpty()){
+                String code=pendingInvite.optString("code"),candidate=pendingInvite.optString("candidate");
+                LinearLayout c=card();add(c,centered("♡",54,GREEN,true),0);
+                add(c,centered(candidate,30,INK,true),2);add(c,centered(t("Wants to be your helper"),21,INK,true),2);
+                add(c,centered(t("Confirm only the person you gave this code to. This allows them to request help, never to share your screen or photos without permission."),16,MUTED,false),12);
+                add(c,decision("✓",t("Confirm"),true,()->{
+                    try{operation("/confirm",FamilyApi.obj("code",code),t("Family member paired."));}catch(Exception e){error(e);}
+                }),20);
+                add(c,decision("✕",t("Decline"),false,()->{
+                    try{operation("/pairing/decline",FamilyApi.obj("code",code),t("Request declined."));}catch(Exception e){error(e);}
+                }),12);
+                add(body,c,10);return;
+            }
+            LinearLayout home=card();add(home,centered("✓",46,GREEN,true),0);
+            add(home,centered(t("Hello, %s",state.optString("name")),26,INK,true),0);
+            add(home,centered(t("Waiting for family help requests"),17,MUTED,false),6);
+            add(body,home,8);
             LinearLayout links=card();add(links,text(t("Your trusted helpers"),19,INK,true),0);
             renderLinks(links,true);
             JSONObject invite=state.optJSONObject("invite");
             if(invite!=null){
-                String code=invite.optString("code");String candidate=invite.optString("candidate");
-                add(links,text(t("One-time pairing code"),15,MUTED,false),15);
-                TextView codeView=text(code,24,GREEN,true);codeView.setTextIsSelectable(true);add(links,codeView,5);
-                if(!candidate.isEmpty()){
-                    add(links,text(t("%s wants to become your trusted helper.",candidate),18,INK,true),10);
-                    add(links,button(t("Confirm trusted helper"),true,()->new AlertDialog.Builder(this)
-                        .setTitle(t("Trust %s?",candidate)).setMessage(t("Confirm only the person you gave this code to. This allows them to request help, never to share your screen or photos without permission."))
-                        .setNegativeButton(t("Cancel"),null).setPositiveButton(t("Confirm"),(d,w)->{
-                            try{operation("/confirm",FamilyApi.obj("code",code),t("Family member paired."));}catch(Exception e){error(e);}
-                        }).show()),6);
-                }else add(links,text(t("Give this code to your helper privately. It expires after five minutes."),15,MUTED,false),6);
+                String code=invite.optString("code");
+                add(links,centered(t("Show this QR to your helper"),19,INK,true),16);
+                if(PairingQr.valid(code)){
+                    ImageView qr=new ImageView(this);qr.setImageBitmap(PairingQr.image(code));qr.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    qr.setContentDescription(t("Show this QR to your helper"));
+                    int qrSize=Math.min(dp(238),Math.max(dp(120),getResources().getDisplayMetrics().widthPixels-dp(86)));
+                    LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(qrSize,qrSize);q.gravity=Gravity.CENTER;q.topMargin=dp(8);links.addView(qr,q);
+                    TextView codeView=centered(code,16,MUTED,false);codeView.setTextIsSelectable(true);add(links,codeView,4);
+                    add(links,centered(t("Expires in five minutes."),14,MUTED,false),6);
+                }
             }
-            add(links,button(invite==null?t("Add trusted helper"):t("Replace pairing code"),false,()->operation("/invite",new JSONObject(),t("Pair your helper once."))),12);
+            add(links,button(invite==null?t("＋  Pair a family helper"):t("Replace pairing code"),true,()->operation("/invite",new JSONObject(),t("Pair your helper once."))),12);
             add(body,links,10);
             LinearLayout notifications=card();
             boolean enabled=getSystemService(NotificationManager.class).areNotificationsEnabled()&&
@@ -240,14 +308,20 @@ public final class FamilyActivity extends Activity {
                 add(pending,button(t("Cancel request"),false,()->task(t("Cancelling…"),()->FamilyApi.call(this,"/requests/"+rid+"/decline",new JSONObject()),r->{outgoing="";notice=t("Request cancelled.");refresh(true);})),10);
                 add(body,pending,8);
             }
-            LinearLayout devices=card();renderLinks(devices,false);add(body,devices,10);
-            LinearLayout pairing=card();add(pairing,text(t("Add family device"),20,INK,true),0);
-            add(pairing,text(t("Only needed once per phone."),15,MUTED,false),5);
-            pairInput=entry(t("One-time pairing code"));pairInput.setText(typedCode);add(pairing,pairInput,10);
-            add(pairing,button(t("Pair device"),false,()->{
-                String code=pairInput.getText().toString().trim();
-                try{operation("/claim",FamilyApi.obj("code",code),t("Ask your family member to confirm this pairing on their phone."));typedCode="";pairInput.setText("");}catch(Exception e){error(e);}
-            }),6);
+            JSONArray linked=state.optJSONArray("links");
+            if(linked==null||linked.length()==0){LinearLayout empty=card();add(empty,centered("♡",42,GREEN,true),0);add(empty,centered(t("No paired devices yet."),18,MUTED,false),6);add(body,empty,8);}
+            else for(int i=0;i<linked.length();i++){
+                JSONObject l=linked.optJSONObject(i);if(l==null)continue;
+                LinearLayout device=card();renderLink(device,false,l);add(body,device,10);
+            }
+            LinearLayout pairing=card();add(pairing,text(t("Add family device"),22,INK,true),0);
+            add(pairing,text(t("Pair once by scanning their QR code."),16,MUTED,false),8);
+            add(pairing,button(t("＋  Scan pairing QR"),true,this::scanPairing),12);
+            add(pairing,button(t("Enter code instead"),false,()->{showManualPairing=!showManualPairing;render();}),6);
+            if(showManualPairing){
+                pairInput=entry(t("One-time pairing code"));pairInput.setText(typedCode);add(pairing,pairInput,10);
+                add(pairing,button(t("Pair device"),false,()->claimPairing(PairingQr.manual(pairInput.getText().toString()))),6);
+            }
             add(body,pairing,10);
         }
         add(body,button(t("Refresh"),false,()->refresh(true)),10);
@@ -258,18 +332,20 @@ public final class FamilyActivity extends Activity {
         if(links==null||links.length()==0){add(target,text(t("No paired devices yet."),16,MUTED,false),8);return;}
         for(int i=0;i<links.length();i++){
             JSONObject l=links.optJSONObject(i);if(l==null)continue;
-            String id=l.optString("id"),name=l.optString("name");
-            add(target,text(name,22,INK,true),12);
-            add(target,text(t("Paired • help requests only"),14,MUTED,false),2);
-            if(!parent&&outgoing.isEmpty())add(target,button(t("Request help session"),true,()->task(t("Sending a request to %s…",name),()->FamilyApi.call(this,"/request",FamilyApi.obj("link",id)),r->{
-                outgoing=r.getString("id");notice=t("Request sent. Waiting for %s.",name);render();
-            })),6);
-            add(target,button(t("Remove %s",name),false,()->new AlertDialog.Builder(this).setTitle(t("Remove %s?",name))
-                .setMessage(t("This prevents future help requests until you pair again."))
-                .setNegativeButton(t("Cancel"),null).setPositiveButton(t("Remove"),(d,w)->{
-                    try{operation("/revoke",FamilyApi.obj("link",id),t("Pairing removed."));}catch(Exception e){error(e);}
-                }).show()),4);
+            renderLink(target,parent,l);
         }
+    }
+    private void renderLink(LinearLayout target,boolean parent,JSONObject l){
+        String id=l.optString("id"),name=l.optString("name");
+        identity(target,name);
+        if(!parent&&outgoing.isEmpty())add(target,button(t("Request help session"),true,()->task(t("Sending a request to %s…",name),()->FamilyApi.call(this,"/request",FamilyApi.obj("link",id)),r->{
+            outgoing=r.getString("id");notice=t("Request sent. Waiting for %s.",name);render();
+        })),12);
+        add(target,button(t("Remove %s",name),false,()->new AlertDialog.Builder(this).setTitle(t("Remove %s?",name))
+            .setMessage(t("This prevents future help requests until you pair again."))
+            .setNegativeButton(t("Cancel"),null).setPositiveButton(t("Remove"),(d,w)->{
+                try{operation("/revoke",FamilyApi.obj("link",id),t("Pairing removed."));}catch(Exception e){error(e);}
+            }).show()),6);
     }
     private void register(EditText field,String role){
         String name=field.getText().toString().trim();

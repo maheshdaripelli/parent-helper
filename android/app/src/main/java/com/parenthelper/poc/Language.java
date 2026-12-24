@@ -199,6 +199,21 @@ final class Language {
         TELUGU.put("Only the invited family member can allow help.", "ఆహ్వానించిన కుటుంబ సభ్యుడు మాత్రమే సహాయానికి అనుమతించగలరు.");
         TELUGU.put("Request expired or already answered.", "అభ్యర్థన గడువు ముగిసింది లేదా ఇప్పటికే సమాధానం ఇచ్చారు.");
         TELUGU.put("Finish the pending request before changing language.", "భాష మార్చే ముందు ప్రస్తుత అభ్యర్థనను ముగించండి.");
+        TELUGU.put("Scan the QR code on your family member's phone.", "మీ కుటుంబ సభ్యుడి ఫోన్‌లోని QR కోడ్ స్కాన్ చేయండి.");
+        TELUGU.put("Invalid pairing QR or code.", "జత చేసే QR లేదా కోడ్ సరైనది కాదు.");
+        TELUGU.put("Pairing request sent. Ask your family member to tap the green check.", "జత చేసే అభ్యర్థన పంపాం. పచ్చని టిక్ నొక్కమని చెప్పండి.");
+        TELUGU.put("Ask your family member to open ParentHelper and tap the green check.", "కుటుంబ సభ్యుడిని ParentHelper తెరిచి పచ్చని టిక్ నొక్కమని అడగండి.");
+        TELUGU.put("Wants to help you", "మీకు సహాయం చేయాలనుకుంటున్నారు");
+        TELUGU.put("Wants to be your helper", "మీకు సహాయకుడిగా ఉండాలనుకుంటున్నారు");
+        TELUGU.put("Waiting for family help requests", "కుటుంబ సహాయ అభ్యర్థనల కోసం వేచి ఉన్నాం");
+        TELUGU.put("Show this QR to your helper", "ఈ QR ను మీ సహాయకుడికి చూపించండి");
+        TELUGU.put("Expires in five minutes.", "ఐదు నిమిషాల్లో గడువు ముగుస్తుంది.");
+        TELUGU.put("＋  Pair a family helper", "＋  కుటుంబ సహాయకుడిని జత చేయండి");
+        TELUGU.put("Pair once by scanning their QR code.", "వారి QR కోడ్ స్కాన్ చేసి ఒక్కసారి జత చేయండి.");
+        TELUGU.put("＋  Scan pairing QR", "＋  QR స్కాన్ చేయండి");
+        TELUGU.put("Enter code instead", "కోడ్ నమోదు చేయండి");
+        TELUGU.put("Family pairing request", "కుటుంబ ఫోన్ జత చేసే అభ్యర్థన");
+        TELUGU.put("Tap to review a pairing request.", "జత చేసే అభ్యర్థన చూడటానికి నొక్కండి.");
     }
     private Language(){}
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("app_preferences",Context.MODE_PRIVATE);}

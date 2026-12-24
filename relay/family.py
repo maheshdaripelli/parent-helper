@@ -156,16 +156,17 @@ def firebase_components():
     except Exception as e:
         print("ParentHelper FCM dry-run: failed ("+type(e).__name__+")", flush=True)
 
-    def notify(push, request_id, helper_name):
+    def notify(push, request_id, helper_name, kind="help"):
         # FCM token is never shared with another installation. Payload is just a
         # user-visible invitation; no session keys or media are sent in a push.
+        pairing = kind == "pairing"
         messaging.send(messaging.Message(
             token=push,
             notification=messaging.Notification(
-                title="ParentHelper help request",
-                body=f"{helper_name} wants to help. Tap to review."
+                title="ParentHelper • Pair device / ఫోన్ జత చేయండి" if pairing else "ParentHelper help request",
+                body=f"{helper_name} wants to pair. Tap to review. / జత చేయడానికి నొక్కండి." if pairing else f"{helper_name} wants to help. Tap to review."
             ),
-            data={"help_request": request_id},
+            data={"pairing_request" if pairing else "help_request": request_id},
             android=messaging.AndroidConfig(
                 priority="high",
                 ttl=__import__("datetime").timedelta(seconds=TTL),
@@ -338,7 +339,31 @@ def router(store, notify: Callable, new_room: Callable, close_room: Callable):
             if not invite or invite.get("helper"):
                 fail(404, "Invite expired or already used.")
             invite["helper"] = uid
-            return {"ok":True, "name":state["devices"][invite["parent"]]["name"]}
+            parent = state["devices"][invite["parent"]]
+            return parent["name"], parent.get("push", ""), device["name"]
+        name, push, helper_name = await atom(operation)
+        # This is only a visible review notification. Never send the invite code,
+        # device credential or approval in a notification. If FCM fails, the
+        # parent can still review the pending invite in the app.
+        sent = False
+        if push:
+            try:
+                await asyncio.to_thread(notify, push, token(), helper_name, "pairing")
+                sent = True
+            except Exception:
+                pass
+        return {"ok":True, "name":name, "pairing_notification_sent":sent}
+
+    @api.post("/pairing/decline")
+    async def decline_pairing(body: Code, authorization: str = Header(default="")):
+        def operation(state):
+            uid, _ = auth(state, authorization)
+            clean(state)
+            i = state["invites"].get(body.code)
+            if not i or i["parent"] != uid or not i.get("helper"):
+                fail(404, "No pairing awaiting your approval.")
+            del state["invites"][body.code]
+            return {"ok":True}
         return await atom(operation)
 
     @api.post("/confirm")

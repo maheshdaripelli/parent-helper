@@ -57,7 +57,7 @@ public final class MainActivity extends Activity {
     private TextView text(String s,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(s);v.setTextSize(size);v.setTextColor(color);if(bold)v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return v;}
     private void add(LinearLayout p,View v,int top){LinearLayout.LayoutParams l=new LinearLayout.LayoutParams(-1,-2);l.topMargin=dp(top);p.addView(v,l);}
     private LinearLayout panel(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(18),dp(18),dp(18),dp(18));l.setBackground(bg(WHITE,20));return l;}
-    private Button button(String title,int color,int fg){Button b=new Button(this);b.setText(title);b.setTextColor(fg);b.setAllCaps(false);b.setTextSize(17);b.setMinHeight(dp(56));b.setBackgroundTintList(ColorStateList.valueOf(color));return b;}
+    private Button button(String title,int color,int fg){Button b=new Button(this);b.setText(title);b.setTextColor(fg);b.setAllCaps(false);b.setTextSize(17);b.setMinHeight(dp(60));b.setBackground(bg(color,16));return b;}
     private Button primary(String title){return button(title,GREEN,WHITE);}
     private Button secondary(String title){return button(title,Color.rgb(222,233,228),INK);}
     private boolean isParent(){return parent.isChecked();}
@@ -136,9 +136,9 @@ public final class MainActivity extends Activity {
         parentCard=panel();
         add(parentCard,text(t("You are in control"),20,GREEN,true),0);
         add(parentCard,text(t("Your helper can only see photos you choose and a screen you explicitly share."),15,MUTED,false),6);
-        sharePhotos=primary(t("Choose and send photos"));add(parentCard,sharePhotos,14);
-        screenStart=secondary(t("Share my screen"));add(parentCard,screenStart,8);
-        screenStop=secondary(t("Stop screen sharing"));add(parentCard,screenStop,6);
+        sharePhotos=primary("📷  "+t("Choose and send photos"));sharePhotos.setMinHeight(dp(76));sharePhotos.setTextSize(20);add(parentCard,sharePhotos,14);
+        screenStart=primary("▣  "+t("Share my screen"));screenStart.setMinHeight(dp(76));screenStart.setTextSize(20);add(parentCard,screenStart,8);
+        screenStop=button("■  "+t("Stop screen sharing"),Color.rgb(175,48,51),WHITE);screenStop.setMinHeight(dp(76));add(parentCard,screenStop,6);
         photoInfo=text("",14,MUTED,false);add(parentCard,photoInfo,8);
         add(root,parentCard,12);
 
@@ -161,7 +161,7 @@ public final class MainActivity extends Activity {
         add(photosCard,save,8);add(photosCard,share,5);add(photosCard,clear,5);
         add(root,photosCard,12);
 
-        stop=button(t("End help session"),Color.rgb(161,54,44),WHITE);add(root,stop,12);
+        stop=button("✕  "+t("End help session"),Color.rgb(161,54,44),WHITE);add(root,stop,12);
         add(root,text(t("No remote touch control. No background access. Screen sharing is view-only and stops on screen lock or session end."),13,MUTED,false),12);
 
         roles.setOnCheckedChangeListener((group,id)->{message=t("Choose a new help session.");refresh();});
@@ -391,7 +391,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();if(!redirected){ui.removeCallbacks(ticker);ui.post(ticker);}}
     @Override protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);setIntent(intent);
-        if(intent.hasExtra("help_request")&&(current==null||!current.active())){
+        if((intent.hasExtra("help_request")||intent.hasExtra("pairing_request"))&&(current==null||!current.active())){
             redirected=true;
             startActivity(new Intent(this,FamilyActivity.class));finish();
         }

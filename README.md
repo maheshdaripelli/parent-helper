@@ -45,3 +45,11 @@ one-time-code workflow. No media is automatically shared by accepting a request.
 If no default Firestore database is available, the V2 preview also supports
 an existing dedicated Realtime Database. Use the RTDB-specific locked rules
 and `PARENTHELPER_FIREBASE_DATABASE_URL` in FIREBASE_SETUP.md.
+
+## V3 preview — simpler family assistance
+
+- First-launch language selection (English or Telugu) is remembered independently on each phone.
+- During one-time setup, select the parent role on the family member's device and enable notifications. Tap **Pair a family helper** to show an expiring QR invite. On the helper's phone select **Scan pairing QR** and point the camera at the parent's QR. Manual code entry is still available on the helper phone. The helper must know the parent personally and set up the invite privately. A QR code alone never authorizes a link.
+- The parent sees a pairing review notification when delivery succeeds, and a big green Confirm or red Decline screen. If FCM is unavailable, open the parent's app to review. The helper never receives a persistent link before the parent confirms. Declining invalidates the invite.
+- After pairing, choose the named device and request help. The parent receives a review notification and can allow or decline a bounded 20-minute session. Actual screen sharing remains view-only and requires a separate Android system consent; photos must be explicitly chosen locally. No remote touch control, PIN collection, unattended access, or other automatic data access.
+- Camera use is only for the helper's explicit QR scan; no scans are saved. Initial setup is easiest with both phones present. Physical-phone verification remains necessary.
