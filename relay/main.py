@@ -97,12 +97,13 @@ def create_app(wait=WAIT, duration=DURATION):
         room.approved = False
         room.screen = False
         rooms.pop(room.code, None)
-        for role, ws in (("parent",room.parent), ("helper",room.helper)):
-            if ws:
-                with suppress(Exception):
-                    await text_to(room, role, "ended")
-                with suppress(Exception):
-                    await ws.close(code=1000)
+        # Notify both devices before waiting for either WebSocket close handshake.
+        # An intermediary may delay the first peer's transport close.
+        peers = [(role, ws) for role, ws in (("parent",room.parent), ("helper",room.helper)) if ws]
+        await asyncio.gather(*(text_to(room, role, "ended") for role, _ in peers),
+                             return_exceptions=True)
+        await asyncio.gather(*(asyncio.wait_for(ws.close(code=1000), timeout=2) for _, ws in peers),
+                             return_exceptions=True)
 
     @app.websocket("/ws/{role}")
     async def stream(ws: WebSocket, role: str):
