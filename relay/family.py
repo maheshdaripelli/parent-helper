@@ -8,6 +8,7 @@ import asyncio
 import hashlib
 import re
 import secrets
+import threading
 import time
 from dataclasses import dataclass
 from typing import Callable
@@ -19,6 +20,7 @@ ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 TTL = 300
 MAX_DEVICES = 64
 MAX_LINKS = 8
+FIREBASE_TIMEOUT = 15  # seconds; the library default is two minutes
 
 
 def token(n=24):
@@ -40,7 +42,6 @@ def empty():
 class MemoryStore:
     """For automated tests only, never a production persistence fallback."""
     def __init__(self):
-        import threading
         self.state = empty()
         self.lock = threading.Lock()
 
@@ -138,23 +139,27 @@ def firebase_components():
         admin = firebase_admin.initialize_app(account, {
             "databaseURL": database_url,
             "databaseAuthVariableOverride": {"uid": "parenthelper-relay"},
+            "httpTimeout": FIREBASE_TIMEOUT,
         })
         store = RealtimeStore(db.reference("/parenthelper_private/family_v2", app=admin))
     else:
         from firebase_admin import firestore
-        admin = firebase_admin.initialize_app(account)
+        admin = firebase_admin.initialize_app(account, {"httpTimeout": FIREBASE_TIMEOUT})
         store = FirestoreStore(firestore.client(app=admin))
 
     # FCM validation only: no notification is sent, no device is targeted.
     # A failed check is reported without printing credentials or tokens.
-    try:
-        messaging.send(messaging.Message(
-            topic="parenthelper-config-validation",
-            data={"validation": "dry_run"},
-        ), dry_run=True, app=admin)
-        print("ParentHelper FCM dry-run: passed", flush=True)
-    except Exception as e:
-        print("ParentHelper FCM dry-run: failed ("+type(e).__name__+")", flush=True)
+    # It runs in the background: a slow reply must never delay server startup.
+    def validate():
+        try:
+            messaging.send(messaging.Message(
+                topic="parenthelper-config-validation",
+                data={"validation": "dry_run"},
+            ), dry_run=True, app=admin)
+            print("ParentHelper FCM dry-run: passed", flush=True)
+        except Exception as e:
+            print("ParentHelper FCM dry-run: failed ("+type(e).__name__+")", flush=True)
+    threading.Thread(target=validate, name="fcm-validation", daemon=True).start()
 
     def notify(push, request_id, helper_name, kind="help"):
         # FCM token is never shared with another installation. Payload is just a
