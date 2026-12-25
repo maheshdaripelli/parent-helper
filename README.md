@@ -71,7 +71,7 @@ and `PARENTHELPER_FIREBASE_DATABASE_URL` in FIREBASE_SETUP.md.
 
 1. The devices are paired, or a one-time code was used.
 2. The parent approved this session.
-3. The parent pressed the green ✓ on the "see and tap" screen.
+3. The approval screen said that the helper can see and tap, and the parent pressed the green ✓. Since V5.3 this is the same press as step 2.
 4. The parent accepted Android's screen-sharing prompt, and sharing is still running.
 5. The relay has touch switched on for this session, and the command matches a strict format.
 6. The parent's phone rechecks the screen immediately before acting.
@@ -116,3 +116,7 @@ App matching is a best-effort list in `ScreenPolicy.java`; add any bank app your
 
 - **Enable notifications** no longer fails silently. If Android will not ask again, or ParentHelper's alerts are switched off, it opens the right settings page. If registration fails, the reason stays on screen.
 - A phone the server has lost track of now registers itself again.
+
+### V5.3
+
+- One green ✓ now covers the session, the screen and tapping, instead of two screens in a row. The answer is used once: sharing again later in the session asks again. Android's own screen-sharing prompt is unchanged and appears every session.

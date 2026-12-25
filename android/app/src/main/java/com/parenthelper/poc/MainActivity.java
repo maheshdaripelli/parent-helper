@@ -23,9 +23,12 @@ import java.util.Locale;
 
 public final class MainActivity extends Activity {
     static volatile SessionClient current;
+    enum Agreed { NOTHING, LOOK, TAP }
     static final class FamilyJoin {
         final boolean parent; final String code,key,other;
-        FamilyJoin(boolean parent,String code,String key,String other){this.parent=parent;this.code=code;this.key=key;this.other=other;}
+        /** What the family member just agreed to on the approval screen, for this session only. */
+        final Agreed agreed;
+        FamilyJoin(boolean parent,String code,String key,String other,Agreed agreed){this.parent=parent;this.code=code;this.key=key;this.other=other;this.agreed=agreed;}
     }
     static volatile FamilyJoin handoff;
     private boolean familySession;
@@ -47,6 +50,7 @@ public final class MainActivity extends Activity {
     private long generation;
     private boolean sending, screenRequest;
     private boolean wantControl,askedConsent,openedRemote;
+    private Agreed agreed=Agreed.NOTHING;
     private String other="";
     private RemoteScreenDialog remote;
     private Dialog consent;
@@ -229,6 +233,7 @@ public final class MainActivity extends Activity {
     private void beginSession(boolean role,String supplied,FamilyJoin join){
         photos.clear();selectedPhoto=0;showPhoto();
         askedConsent=false;openedRemote=false;
+        agreed=join==null?Agreed.NOTHING:join.agreed;
         screenView.setImageDrawable(null);photoInfo.setText("");
         message=t("Connecting to ParentHelper. The free relay may take a moment to wake.");
         final long g=++generation;
@@ -307,7 +312,10 @@ public final class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},5);return;
         }
         if(!ScreenShareService.notificationsAvailable(this)){notificationSettings();return;}
-        askConsent();
+        // Already answered on the approval screen: use that answer once. Sharing again later asks again.
+        Agreed answer=agreed;agreed=Agreed.NOTHING;
+        if(answer==Agreed.NOTHING)askConsent();
+        else requestCapture(current,answer==Agreed.TAP&&current.controlSupported&&RemoteControlService.ready());
     }
     /** Android shows the permission question only once or twice; after that only Settings can turn it on. */
     private void notificationSettings(){

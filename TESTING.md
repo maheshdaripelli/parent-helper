@@ -38,12 +38,12 @@ If Android's Advanced Protection is on (Android 17), tap help cannot be enabled.
 
 1. Close ParentHelper on the parent phone. On yours, tap **Request help session**.
 2. Parent phone: tap the notification, then the green **✓**.
-3. Parent phone: the "see and tap" question opens by itself. Tap the green **✓**.
+3. That one ✓ covers the session, the screen and tapping.
 4. Parent phone: accept Android's own screen prompt (Start now / Start). No app can skip this one.
 5. The parent phone goes to its home screen with a red **✕** on the right. Your phone shows it full screen.
 6. On your phone press ▦ and choose WhatsApp. Then open a chat, the attach button, Gallery, a photo, and Send.
 
-So the parent makes one notification tap and three approvals. After that they can put the phone down.
+So the parent makes one notification tap, one green ✓ and Android's own prompt. After that they can put the phone down.
 
 ## 4. Checklist
 

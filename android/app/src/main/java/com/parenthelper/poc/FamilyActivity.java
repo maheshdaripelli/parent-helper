@@ -241,7 +241,7 @@ public final class FamilyActivity extends Activity {
             JSONObject request=result.optJSONObject("outgoing");
             if(request!=null){
                 String phase=request.optString("status");
-                if(phase.equals("accepted")&&request.has("key")){openSession(false,request,request.optString("parent_name"));return;}
+                if(phase.equals("accepted")&&request.has("key")){openSession(false,request,request.optString("parent_name"),MainActivity.Agreed.NOTHING);return;}
                 if(phase.equals("declined")||phase.equals("expired")||phase.equals("ended")){
                     outgoing="";notice=t("Help request "+phase+". You can send another request.");
                 }else notice=t("Waiting for your family member to allow help…");
@@ -292,9 +292,13 @@ public final class FamilyActivity extends Activity {
                 add(c,centered("♡",54,GREEN,true),0);
                 add(c,centered(r.optString("helper_name"),30,INK,true),2);
                 add(c,centered(t("Wants to help you"),21,INK,true),2);
-                add(c,centered(t("Allow help for up to 60 minutes? Nothing is shared until you choose to share photos or your screen."),16,MUTED,false),14);
-                add(c,decision("✓",t("Allow"),true,()->task(t("Opening your help session…"),()->FamilyApi.call(this,"/requests/"+id+"/allow",new JSONObject()),x->openSession(true,x,r.optString("helper_name")))),22);
+                // One question covers the session, the screen and touch. Android's own prompt still follows.
+                boolean canTap=RemoteControlService.ready();String helper=r.optString("helper_name");
+                add(c,centered(t(canTap?"If you allow, they will see your screen and can tap, scroll and type for up to 60 minutes. Press the red ✕ at any time to stop.":
+                    "If you allow, they will see your screen for up to 60 minutes, but cannot touch it. You can stop at any time."),16,MUTED,false),14);
+                add(c,decision("✓",t("Allow"),true,()->allow(id,helper,canTap?MainActivity.Agreed.TAP:MainActivity.Agreed.LOOK)),22);
                 add(c,decision("✕",t("Decline"),false,()->operation("/requests/"+id+"/decline",new JSONObject(),t("Request declined."))),12);
+                if(canTap)add(c,button(t("Only let them look"),false,()->allow(id,helper,MainActivity.Agreed.LOOK)),12);
                 add(body,c,10);
                 return;
             }
@@ -403,11 +407,14 @@ public final class FamilyActivity extends Activity {
             notice=t("Phone set up. Pair your family once.");enablePush(true);refresh(true);
         });
     }
-    private void openSession(boolean parent,JSONObject result,String other) throws Exception{
+    private void allow(String id,String helper,MainActivity.Agreed agreed){
+        task(t("Opening your help session…"),()->FamilyApi.call(this,"/requests/"+id+"/allow",new JSONObject()),x->openSession(true,x,helper,agreed));
+    }
+    private void openSession(boolean parent,JSONObject result,String other,MainActivity.Agreed agreed) throws Exception{
         String code=result.getString("code"),key=result.getString("key");
         if(!code.matches("[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{12}")||!key.matches("[A-Za-z0-9_-]{43}"))throw new java.io.IOException("Invalid session response.");
         if(!active){notice=t("Return to ParentHelper to start a new request.");status.setText(t(notice));return;}
-        MainActivity.handoff=new MainActivity.FamilyJoin(parent,code,key,other);
+        MainActivity.handoff=new MainActivity.FamilyJoin(parent,code,key,other,agreed);
         startActivity(new Intent(this,MainActivity.class));finish();
     }
     @Override protected void onResume(){super.onResume();if(languagePending)return;

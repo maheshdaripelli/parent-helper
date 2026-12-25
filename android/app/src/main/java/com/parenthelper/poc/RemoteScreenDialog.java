@@ -100,7 +100,7 @@ final class RemoteScreenDialog {
     void update(boolean control,ScreenPolicy.Guard guard){
         boolean hidden=guard==ScreenPolicy.Guard.HIDDEN;
         String message=hidden?t("Private screen. Only they can see it."):
-            !control?t("View only"):guard==ScreenPolicy.Guard.LOOK?t("Ask them to tap this one, or press Home."):t("You can tap and scroll");
+            !control?t("View only. Tap help is off on their phone."):guard==ScreenPolicy.Guard.LOOK?t("Ask them to tap this one, or press Home."):t("You can tap and scroll");
         if(!message.equals(shown)){shown=message;hint.setText(message);}
         screen.setTouch(control&&guard==ScreenPolicy.Guard.OPEN);
         screen.setAlpha(hidden?0f:1f);

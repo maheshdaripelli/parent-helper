@@ -273,6 +273,9 @@ final class Language {
         TELUGU.put("Notifications are off", "నోటిఫికేషన్లు ఆఫ్‌లో ఉన్నాయి");
         TELUGU.put("On the next screen, turn on notifications for ParentHelper. Then come back here.", "తర్వాతి స్క్రీన్‌లో ParentHelper నోటిఫికేషన్లు ఆన్ చేయండి. తర్వాత ఇక్కడికి తిరిగి రండి.");
         TELUGU.put("Open settings", "సెట్టింగ్‌లు తెరవండి");
+        TELUGU.put("If you allow, they will see your screen and can tap, scroll and type for up to 60 minutes. Press the red ✕ at any time to stop.", "మీరు అనుమతిస్తే, 60 నిమిషాల వరకు వారు మీ స్క్రీన్ చూడగలరు, నొక్కగలరు, స్క్రోల్ చేయగలరు, టైప్ చేయగలరు. ఆపడానికి ఎప్పుడైనా ఎర్రటి ✕ నొక్కండి.");
+        TELUGU.put("If you allow, they will see your screen for up to 60 minutes, but cannot touch it. You can stop at any time.", "మీరు అనుమతిస్తే, 60 నిమిషాల వరకు వారు మీ స్క్రీన్ చూడగలరు, కానీ నొక్కలేరు. మీరు ఎప్పుడైనా ఆపవచ్చు.");
+        TELUGU.put("View only. Tap help is off on their phone.", "చూడటం మాత్రమే. వారి ఫోన్‌లో టచ్ సహాయం ఆఫ్‌లో ఉంది.");
     }
     private Language(){}
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("app_preferences",Context.MODE_PRIVATE);}
