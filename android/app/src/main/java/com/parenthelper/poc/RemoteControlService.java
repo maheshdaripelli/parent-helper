@@ -18,6 +18,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.view.Display;
 import android.view.Gravity;
@@ -28,6 +29,7 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import android.widget.TextView;
+import android.widget.Toast;
 import java.util.ArrayDeque;
 import java.util.List;
 
@@ -161,6 +163,7 @@ public final class RemoteControlService extends AccessibilityService {
         // Home and Recents always work, so the helper can leave a screen they may not touch.
         if(input.kind==RemoteInput.Kind.HOME){queue.clear();performGlobalAction(GLOBAL_ACTION_HOME);return;}
         if(input.kind==RemoteInput.Kind.RECENTS){queue.clear();performGlobalAction(GLOBAL_ACTION_RECENTS);return;}
+        if(input.kind==RemoteInput.Kind.OPEN){queue.clear();open(input.app());return;}
         if(guard!=ScreenPolicy.Guard.OPEN)return;
         if(queue.size()>=12)return;
         queue.add(input);next();
@@ -182,6 +185,27 @@ public final class RemoteControlService extends AccessibilityService {
             }catch(RuntimeException ignored){/* The app under the touch went away. */}
         }
     }
+    /** Opens one everyday app, as if its icon was tapped. Never on a locked phone. */
+    private void open(RemoteInput.App app){
+        if(app==null||getSystemService(KeyguardManager.class).isKeyguardLocked())return;
+        Intent[] choices;
+        switch(app){
+            case WHATSAPP: choices=new Intent[]{launcher("com.whatsapp"),launcher("com.whatsapp.w4b")};break;
+            case YOUTUBE: choices=new Intent[]{launcher("com.google.android.youtube")};break;
+            case GALLERY: choices=new Intent[]{Intent.makeMainSelectorActivity(Intent.ACTION_MAIN,Intent.CATEGORY_APP_GALLERY),
+                launcher("com.google.android.apps.photos")};break;
+            case CAMERA: choices=new Intent[]{new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)};break;
+            default: choices=new Intent[]{new Intent(Settings.ACTION_SETTINGS)};
+        }
+        for(Intent choice:choices){
+            if(choice==null)continue;
+            try{startActivity(choice.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return;}
+            catch(RuntimeException ignored){/* Not on this phone: try the next one. */}
+        }
+        // Shown on the family member's phone, so the helper sees it in the picture too.
+        Toast.makeText(this,Language.text(this,"This app is not available on this phone."),Toast.LENGTH_LONG).show();
+    }
+    private Intent launcher(String pkg){return getPackageManager().getLaunchIntentForPackage(pkg);}
     private void gesture(RemoteInput in){
         Point size=displaySize(this);
         // The phone turned after the helper's picture was taken: the position means nothing now.

@@ -40,7 +40,8 @@ class ControlTests(unittest.TestCase):
         p,h=self.controlled()
         for command in ("input:tap:432:960:10:20","input:hold:432:960:10:20",
                         "input:swipe:432:960:200:800:200:100:300","input:back","input:home",
-                        "input:recents","input:notifications","input:enter","input:delete",
+                        "input:open:whatsapp","input:open:youtube","input:open:gallery","input:open:camera",
+                        "input:open:settings","input:recents","input:notifications","input:enter","input:delete",
                         "input:type:Hello: 123","input:type:నమస్కారం 🙏"):
             h.send_text(command)
             self.assertEqual(p.receive_text(),command)
@@ -74,7 +75,7 @@ class ControlTests(unittest.TestCase):
             h.send_text(command)
             self.ended(p)
     def test_malformed_input_ends_session(self):
-        for command in ("input:tap:1:2:3","input:tap:-1:2:3:4","input:open:com.whatsapp","input:type:",
+        for command in ("input:tap:1:2:3","input:tap:-1:2:3:4","input:open:com.whatsapp","input:open:","input:open:phonepe","input:type:",
                         "input:type:a\nb","input:type:"+"a"*501,"input:tap:٤:2:3:4","input:back:1"):
             p,h=self.controlled()
             h.send_text(command)

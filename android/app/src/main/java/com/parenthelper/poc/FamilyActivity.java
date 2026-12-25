@@ -331,12 +331,6 @@ public final class FamilyActivity extends Activity {
             }
             add(body,pairing,10);
         }
-        LinearLayout remote=card();
-        add(remote,text(t("Attended remote support"),21,INK,true),0);
-        add(remote,text(t(parent?"Open QuickSupport for a separate, locally approved support session.":"Open TeamViewer to start a separate support session. The other person must approve it."),16,MUTED,false),8);
-        add(remote,button(parent?t("Open QuickSupport"):t("Open TeamViewer"),true,()->AttendedSupport.open(this,parent)),12);
-        add(remote,text(t("This is a separate app. End remote support inside that app."),14,MUTED,false),8);
-        if(outgoing.isEmpty())add(body,remote,12);
         add(body,button(t("Refresh"),false,()->refresh(true)),10);
         add(body,text(t("Paired devices can send help requests only. No unattended access or automatic sharing."),14,MUTED,false),12);
     }

@@ -225,13 +225,6 @@ final class Language {
         TELUGU.put("Help session renewed for 60 minutes.", "సహాయం మరో 60 నిమిషాలకు పొడిగించబడింది.");
         TELUGU.put("Renewal is only available near the end of the session.", "సహాయ సమయం ముగిసే ముందు మాత్రమే పొడిగించవచ్చు.");
         TELUGU.put("%s remaining • end anytime", "మిగిలిన సమయం %s • ఎప్పుడైనా ముగించవచ్చు");
-        TELUGU.put("Attended remote support", "అనుమతితో రిమోట్ సహాయం");
-        TELUGU.put("Open QuickSupport for a separate, locally approved support session.", "ప్రత్యేక సహాయ సెషన్ కోసం QuickSupport తెరవండి. మీ ఫోన్‌లో అనుమతి ఇవ్వాలి.");
-        TELUGU.put("Open TeamViewer to start a separate support session. The other person must approve it.", "ప్రత్యేక సహాయం కోసం TeamViewer తెరవండి. కుటుంబ సభ్యుడు అనుమతి ఇవ్వాలి.");
-        TELUGU.put("Open QuickSupport", "QuickSupport తెరవండి");
-        TELUGU.put("Open TeamViewer", "TeamViewer తెరవండి");
-        TELUGU.put("Open Google Play to install the support app.", "సహాయ యాప్‌ను ఇన్‌స్టాల్ చేయడానికి Google Play తెరవండి.");
-        TELUGU.put("This is a separate app. End remote support inside that app.", "ఇది ప్రత్యేక యాప్. సహాయం ముగించడానికి ఆ యాప్‌లోనే ఆపండి.");
         TELUGU.put("Stop help now", "సహాయం ఇప్పుడే ఆపండి");
         TELUGU.put("Your family member's screen", "మీ కుటుంబ సభ్యుడి స్క్రీన్");
         TELUGU.put("Close full screen", "పూర్తి స్క్రీన్ మూసివేయండి");
@@ -268,6 +261,14 @@ final class Language {
         TELUGU.put("They will see your screen and can tap, scroll and type. Press the red ✕ at any time to stop.", "వారు మీ స్క్రీన్ చూడగలరు, నొక్కగలరు, స్క్రోల్ చేయగలరు, టైప్ చేయగలరు. ఆపడానికి ఎప్పుడైనా ఎర్రటి ✕ నొక్కండి.");
         TELUGU.put("They will see your screen but cannot touch it. You can stop at any time.", "వారు మీ స్క్రీన్ చూడగలరు, కానీ నొక్కలేరు. మీరు ఎప్పుడైనా ఆపవచ్చు.");
         TELUGU.put("Only let them look", "చూడటానికి మాత్రమే అనుమతి");
+        TELUGU.put("Open an app", "యాప్ తెరవండి");
+        TELUGU.put("Open an app on their phone", "వారి ఫోన్‌లో యాప్ తెరవండి");
+        TELUGU.put("WhatsApp", "WhatsApp");
+        TELUGU.put("YouTube", "YouTube");
+        TELUGU.put("Gallery", "గ్యాలరీ");
+        TELUGU.put("Camera", "కెమెరా");
+        TELUGU.put("Settings", "సెట్టింగ్‌లు");
+        TELUGU.put("This app is not available on this phone.", "ఈ యాప్ ఈ ఫోన్‌లో అందుబాటులో లేదు.");
     }
     private Language(){}
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("app_preferences",Context.MODE_PRIVATE);}

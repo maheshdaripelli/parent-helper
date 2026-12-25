@@ -61,7 +61,6 @@ and `PARENTHELPER_FIREBASE_DATABASE_URL` in FIREBASE_SETUP.md.
 ## V4 preview — longer consent-based sessions and attended support launch
 
 - Both phones must use V4 to negotiate a 60-minute ParentHelper session. Earlier APKs retain the 20-minute limit. During the final 10 minutes, the family member can explicitly approve another 60 minutes; the helper cannot renew. Both can stop immediately. Disconnect, screen lock and Android permission requirements remain unchanged.
-- The family home has an explicit button to open the official TeamViewer QuickSupport app (family member) or TeamViewer Remote Control app (helper). This is a separate attended workflow, not an automatic connection or remote-control implementation in ParentHelper. Install and operate the third-party apps according to the vendor's own terms and consent prompts; their availability and device support may differ by phone. Ending ParentHelper does not end a separate TeamViewer session; close it within TeamViewer.
 - No arbitrary remote app launches, touch events, camera capture, or commands are added to the relay.
 
 ## V5 preview — tap help
@@ -96,7 +95,7 @@ App matching is a best-effort list in `ScreenPolicy.java`; add any bank app your
 | Direction | Messages |
 | --- | --- |
 | Parent to helper | `control_on`, `control_off`, `guard:open`, `guard:look`, `guard:hidden` |
-| Helper to parent | `ack`, `input:tap`, `input:hold`, `input:swipe`, `input:back`, `input:home`, `input:recents`, `input:notifications`, `input:enter`, `input:delete`, `input:type` |
+| Helper to parent | `ack`, `input:open:<app>`, `input:tap`, `input:hold`, `input:swipe`, `input:back`, `input:home`, `input:recents`, `input:notifications`, `input:enter`, `input:delete`, `input:type` |
 
 **Data use.** Render's free Hobby plan includes 5 GB of outbound traffic a month. Without a payment method, going over it stops the service, including pairing and requests, until the next month. V5 therefore sends about 3 pictures a second for four seconds after a touch and about 1 a second otherwise, and only when the screen changes. Watch the usage graph in the Render dashboard.
 
@@ -106,3 +105,9 @@ App matching is a best-effort list in `ScreenPolicy.java`; add any bank app your
 - The last picture after a change is no longer skipped, which could leave the helper looking at an old screen.
 - Android 8–10 capture now includes the navigation bar area, so positions line up.
 - On Android 14+, the prompt asks for the whole screen instead of a single app.
+
+### V5.1
+
+- Links to outside support apps are removed. All help happens inside ParentHelper.
+- The helper has an **Open an app** button (▦) for WhatsApp, YouTube, Gallery, Camera and Settings. Any other app is opened by tapping its icon. The list is fixed in `RemoteInput.App` and in the relay; payment apps are not on it.
+- Install V5.1 on both phones. A V5.0 phone ends the session if it receives the new command.

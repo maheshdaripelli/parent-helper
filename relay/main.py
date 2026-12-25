@@ -25,11 +25,11 @@ MAX_ROOMS = 32
 MAX_IMAGE = 2_000_000
 SCREEN = 1
 PHOTO = 2
-# Everything a helper can ask for. There is no command to open apps, approve
-# prompts, read files, use the camera, or start sharing.
+# Everything a helper can ask for. Only five everyday apps can be opened by name.
+# There is no command to approve prompts, read files or start sharing.
 INPUT_RE = re.compile(
     r"input:(?:(?:tap|hold)(?::[0-9]{1,4}){4}|swipe(?::[0-9]{1,4}){7}"
-    r"|back|home|recents|notifications|enter|delete|type:[^\x00-\x1f\x7f]{1,500})")
+    r"|back|home|recents|notifications|enter|delete|open:(?:whatsapp|youtube|gallery|camera|settings)|type:[^\x00-\x1f\x7f]{1,500})")
 INPUT_RATE = 20
 INPUT_BURST = 30
 GUARDS = ("guard:open", "guard:look", "guard:hidden")

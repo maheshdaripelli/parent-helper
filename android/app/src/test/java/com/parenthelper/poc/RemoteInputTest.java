@@ -19,11 +19,15 @@ public class RemoteInputTest {
         roundTrip("input:notifications",RemoteInput.key(RemoteInput.Kind.NOTIFICATIONS));
         roundTrip("input:enter",RemoteInput.key(RemoteInput.Kind.ENTER));
         roundTrip("input:delete",RemoteInput.key(RemoteInput.Kind.DELETE));
+        for(RemoteInput.App a:RemoteInput.App.values()){
+            roundTrip("input:open:"+a.wire(),RemoteInput.open(a));
+            assertEquals(a,RemoteInput.parse("input:open:"+a.wire()).app());
+        }
         roundTrip("input:type:Meet at 10:30",RemoteInput.type("Meet at 10:30"));
         roundTrip("input:type:నమస్కారం 🙏",RemoteInput.type("నమస్కారం 🙏"));
     }
     @Test public void rejectsAnythingElse(){
-        for(String bad:new String[]{null,"","tap:1:1:0:0","input:","input:open:com.whatsapp","input:tap:432:960:432:0",
+        for(String bad:new String[]{null,"","tap:1:1:0:0","input:","input:open:com.whatsapp","input:open:","input:open:phonepe","input:open:WHATSAPP","input:tap:432:960:432:0",
             "input:tap:432:960:0:960","input:tap:432:960:-1:0","input:tap:432:960:1","input:tap:0:0:0:0","input:tap:9999:960:1:1",
             "input:back:1","input:type:","input:type:a\nb","input:swipe:432:960:1:1:1:1","input:tap:٤:2:1:1","input:TAP:432:960:1:1"})
             assertNull(String.valueOf(bad),RemoteInput.parse(bad));

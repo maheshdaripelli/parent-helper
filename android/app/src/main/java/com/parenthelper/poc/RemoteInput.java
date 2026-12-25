@@ -3,9 +3,15 @@ package com.parenthelper.poc;
 import java.util.regex.Pattern;
 
 /** One helper touch or key. Positions are pixels in the screen picture the helper saw.
- * There is deliberately no command to open apps, approve prompts or read data. */
+ * Only the few everyday apps in App can be opened. There is no command to approve prompts or read data. */
 final class RemoteInput {
-    enum Kind { TAP, HOLD, SWIPE, BACK, HOME, RECENTS, NOTIFICATIONS, ENTER, DELETE, TYPE }
+    enum Kind { TAP, HOLD, SWIPE, BACK, HOME, RECENTS, NOTIFICATIONS, ENTER, DELETE, TYPE, OPEN }
+    enum App {
+        WHATSAPP("WhatsApp"), YOUTUBE("YouTube"), GALLERY("Gallery"), CAMERA("Camera"), SETTINGS("Settings");
+        final String label;
+        App(String label){this.label=label;}
+        String wire(){return name().toLowerCase(java.util.Locale.ROOT);}
+    }
     static final int MAX_TEXT=500, MIN_SWIPE=80, MAX_SWIPE=2000;
     private static final String PREFIX="input:";
     private static final Pattern NUMBER=Pattern.compile("[0-9]{1,4}");
@@ -20,7 +26,7 @@ final class RemoteInput {
     boolean isTouch(){return kind==Kind.TAP||kind==Kind.HOLD||kind==Kind.SWIPE;}
 
     static RemoteInput key(Kind kind){
-        if(kind==Kind.TAP||kind==Kind.HOLD||kind==Kind.SWIPE||kind==Kind.TYPE)throw new IllegalArgumentException();
+        if(kind==Kind.TAP||kind==Kind.HOLD||kind==Kind.SWIPE||kind==Kind.TYPE||kind==Kind.OPEN)throw new IllegalArgumentException();
         return new RemoteInput(kind,0,0,0,0,0,0,0,"");
     }
     static RemoteInput touch(Kind kind,int width,int height,int x,int y){
@@ -31,6 +37,8 @@ final class RemoteInput {
         return checked(new RemoteInput(Kind.SWIPE,width,height,x1,y1,x2,y2,
             (int)Math.max(MIN_SWIPE,Math.min(MAX_SWIPE,millis)),""));
     }
+    static RemoteInput open(App app){return new RemoteInput(Kind.OPEN,0,0,0,0,0,0,0,app.wire());}
+    App app(){for(App a:App.values())if(a.wire().equals(text))return a;return null;}
     /** Null when there is nothing sendable. Line breaks become spaces. */
     static RemoteInput type(String value){
         String clean=value.replaceAll("[\\x00-\\x1f\\x7f]"," ");
@@ -49,7 +57,7 @@ final class RemoteInput {
         switch(kind){
             case TAP: case HOLD: return name+":"+width+":"+height+":"+x1+":"+y1;
             case SWIPE: return name+":"+width+":"+height+":"+x1+":"+y1+":"+x2+":"+y2+":"+millis;
-            case TYPE: return name+":"+text;
+            case TYPE: case OPEN: return name+":"+text;
             default: return name;
         }
     }
@@ -61,6 +69,10 @@ final class RemoteInput {
         if(body.startsWith("type:")){
             RemoteInput typed=type(body.substring(5));
             return typed!=null&&typed.wire().equals(message)?typed:null;
+        }
+        if(body.startsWith("open:")){
+            for(App a:App.values())if(a.wire().equals(body.substring(5)))return open(a);
+            return null;
         }
         String[] p=body.split(":",-1);
         int[] n=new int[p.length-1];

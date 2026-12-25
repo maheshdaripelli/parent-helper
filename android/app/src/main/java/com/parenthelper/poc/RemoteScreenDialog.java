@@ -38,6 +38,7 @@ final class RemoteScreenDialog {
         screen.setContentDescription(t("Your family member's screen"));
         root.addView(screen,new LinearLayout.LayoutParams(-1,0,1));
         keys=new LinearLayout(activity);keys.setPadding(dp(6),dp(6),dp(6),dp(6));
+        addKey("▦",t("Open an app"),this::apps);
         addKey("◀",t("Back"),()->actions.send(RemoteInput.key(RemoteInput.Kind.BACK)));
         addKey("●",t("Home"),()->actions.send(RemoteInput.key(RemoteInput.Kind.HOME)));
         addKey("■",t("Recent apps"),()->actions.send(RemoteInput.key(RemoteInput.Kind.RECENTS)));
@@ -65,6 +66,13 @@ final class RemoteScreenDialog {
     private void addKey(String symbol,String label,Runnable action){
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(56),1);p.setMargins(dp(3),0,dp(3),0);
         keys.addView(key(symbol,label,Color.rgb(48,66,60),action),p);
+    }
+    private void apps(){
+        RemoteInput.App[] all=RemoteInput.App.values();
+        String[] names=new String[all.length];
+        for(int i=0;i<all.length;i++)names[i]=t(all[i].label);
+        new AlertDialog.Builder(activity).setTitle(t("Open an app on their phone"))
+            .setItems(names,(d,which)->actions.send(RemoteInput.open(all[which]))).show();
     }
     private void type(){
         EditText field=new EditText(activity);field.setTextSize(20);field.setMaxLines(4);
