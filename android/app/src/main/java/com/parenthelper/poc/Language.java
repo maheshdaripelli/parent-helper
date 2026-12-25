@@ -269,6 +269,10 @@ final class Language {
         TELUGU.put("Camera", "కెమెరా");
         TELUGU.put("Settings", "సెట్టింగ్‌లు");
         TELUGU.put("This app is not available on this phone.", "ఈ యాప్ ఈ ఫోన్‌లో అందుబాటులో లేదు.");
+        TELUGU.put("Turning on notifications…", "నోటిఫికేషన్లు ఆన్ చేస్తోంది…");
+        TELUGU.put("Notifications are off", "నోటిఫికేషన్లు ఆఫ్‌లో ఉన్నాయి");
+        TELUGU.put("On the next screen, turn on notifications for ParentHelper. Then come back here.", "తర్వాతి స్క్రీన్‌లో ParentHelper నోటిఫికేషన్లు ఆన్ చేయండి. తర్వాత ఇక్కడికి తిరిగి రండి.");
+        TELUGU.put("Open settings", "సెట్టింగ్‌లు తెరవండి");
     }
     private Language(){}
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("app_preferences",Context.MODE_PRIVATE);}

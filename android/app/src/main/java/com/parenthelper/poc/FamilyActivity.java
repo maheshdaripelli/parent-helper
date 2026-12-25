@@ -30,7 +30,8 @@ public final class FamilyActivity extends Activity {
     private boolean active,busy,destroyed,configured,languagePending,languageDialogOpen;
     private JSONObject state;
     private JSONArray incoming=new JSONArray();
-    private String outgoing="",notice="";
+    private String outgoing="",notice="",pushError="";
+    private boolean pushRepaired;
     private EditText pairInput;
     private String typedCode="";
     private boolean showManualPairing;
@@ -162,24 +163,65 @@ public final class FamilyActivity extends Activity {
         String msg=e instanceof java.io.IOException?Language.error(this,e.getMessage()):t("Could not complete the request. Try again.");
         status.setText(msg);notice=msg;
     }
+    /** ask: the person pressed the button, so every outcome must be visible. */
     private void enablePush(boolean ask){
         if(!configured||!FamilyApi.role(this).equals("parent"))return;
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+            // After an earlier refusal Android shows nothing and answers "denied" at once; see onRequestPermissionsResult.
             if(ask)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},9);
             return;
         }
-        if(!getSystemService(NotificationManager.class).areNotificationsEnabled())return;
-        FirebaseMessaging.getInstance().getToken().addOnCompleteListener(t->{
+        if(!notificationsOn()){if(ask)offerSettings();return;}
+        // The server's answer wins over what this phone remembers.
+        boolean missing=state!=null&&!state.optBoolean("notifications_registered");
+        if(ask)say(t("Turning on notifications…"));
+        FirebaseMessaging.getInstance().getToken().addOnCompleteListener(result->{
             if(destroyed)return;
-            if(!t.isSuccessful()){status.setText(t("Could not enable notifications. Try again."));return;}
-            String token=t.getResult();
-            worker.submit(()->{try{FamilyApi.updatePush(getApplicationContext(),token);}
-                catch(Exception e){ui.post(()->{if(!destroyed)error(e);});}});
+            if(!result.isSuccessful()){pushFailed(result.getException());return;}
+            String token=result.getResult();
+            worker.submit(()->{
+                try{
+                    boolean sent=FamilyApi.updatePush(getApplicationContext(),token,ask||missing);
+                    if(sent)ui.post(()->{if(!destroyed){say(t("Notifications ready"));refresh(true);}});
+                }catch(Exception e){ui.post(()->{if(!destroyed)pushFailed(e);});}
+            });
         });
+    }
+    private void say(String message){notice=message;status.setText(message);}
+    /** Keeps a short technical reason on screen: it is the only clue when a phone cannot register. */
+    private void pushFailed(Exception e){
+        String why=e==null?"":String.valueOf(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());
+        if(why.length()>140)why=why.substring(0,140);
+        String message=t("Could not enable notifications. Try again.")+(why.isEmpty()?"":"\n("+why+")");
+        say(message);
+        pushError=message;
+        if(state!=null&&!busy)render();
+    }
+    private boolean notificationsOn(){
+        NotificationManager manager=getSystemService(NotificationManager.class);
+        return manager.areNotificationsEnabled()&&
+            manager.getNotificationChannel(FamilyPushService.CHANNEL).getImportance()!=NotificationManager.IMPORTANCE_NONE;
+    }
+    private void offerSettings(){
+        new AlertDialog.Builder(this).setTitle(t("Notifications are off"))
+            .setMessage(t("On the next screen, turn on notifications for ParentHelper. Then come back here."))
+            .setNegativeButton(t("Cancel"),null)
+            .setPositiveButton(t("Open settings"),(d,w)->{
+                boolean app=getSystemService(NotificationManager.class).areNotificationsEnabled();
+                Intent i=new Intent(app?android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS:android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName())
+                    .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID,FamilyPushService.CHANNEL);
+                try{startActivity(i);}
+                catch(RuntimeException e){
+                    startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.fromParts("package",getPackageName(),null)));
+                }
+            }).show();
     }
     @Override public void onRequestPermissionsResult(int request,String[] perms,int[] results){
         super.onRequestPermissionsResult(request,perms,results);
-        if(request==9){enablePush(false);refresh(true);}
+        if(request!=9||results.length==0)return;
+        if(results[0]==PackageManager.PERMISSION_GRANTED)enablePush(true);else offerSettings();
     }
     private void refresh(boolean show){
         if(!configured||FamilyApi.credential(this).isEmpty()||busy||languageDialogOpen)return;
@@ -207,6 +249,10 @@ public final class FamilyActivity extends Activity {
             state=result;incoming=result.optJSONArray("incoming");if(incoming==null)incoming=new JSONArray();
             if(show||!previous.equals(result.toString()))render();
             else status.setText(t(notice));
+            // Signed up on this phone but unknown to the server: register again, once per visit.
+            if(!pushRepaired&&result.optString("role").equals("parent")&&!result.optBoolean("notifications_registered")){
+                pushRepaired=true;enablePush(false);
+            }
         });
     }
     private void operation(String path,JSONObject payload,String message){
@@ -288,15 +334,11 @@ public final class FamilyActivity extends Activity {
             add(links,button(invite==null?t("＋  Pair a family helper"):t("Replace pairing code"),true,()->operation("/invite",new JSONObject(),t("Pair your helper once."))),12);
             add(body,links,10);
             LinearLayout notifications=card();
-            boolean enabled=getSystemService(NotificationManager.class).areNotificationsEnabled()&&
-                getSystemService(NotificationManager.class).getNotificationChannel(FamilyPushService.CHANNEL).getImportance()!=NotificationManager.IMPORTANCE_NONE;
+            boolean enabled=notificationsOn();
             add(notifications,text(enabled&&state.optBoolean("notifications_registered")?t("Notifications ready"):t("Enable help notifications"),18,INK,true),0);
             if(!enabled||!state.optBoolean("notifications_registered")){
-                add(notifications,button(t("Enable notifications"),true,()->{
-                    if(!getSystemService(NotificationManager.class).areNotificationsEnabled()&&Build.VERSION.SDK_INT<33){
-                        startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()));
-                    }else enablePush(true);
-                }),8);
+                if(enabled&&!pushError.isEmpty())add(notifications,text(pushError,15,RED,false),6);
+                add(notifications,button(t("Enable notifications"),true,()->{pushError="";enablePush(true);}),8);
             }
             add(body,notifications,10);
             LinearLayout tap=card();boolean tapOn=RemoteControlService.enabled(this);

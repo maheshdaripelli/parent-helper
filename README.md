@@ -111,3 +111,8 @@ App matching is a best-effort list in `ScreenPolicy.java`; add any bank app your
 - Links to outside support apps are removed. All help happens inside ParentHelper.
 - The helper has an **Open an app** button (▦) for WhatsApp, YouTube, Gallery, Camera and Settings. Any other app is opened by tapping its icon. The list is fixed in `RemoteInput.App` and in the relay; payment apps are not on it.
 - Install V5.1 on both phones. A V5.0 phone ends the session if it receives the new command.
+
+### V5.2
+
+- **Enable notifications** no longer fails silently. If Android will not ask again, or ParentHelper's alerts are switched off, it opens the right settings page. If registration fails, the reason stays on screen.
+- A phone the server has lost track of now registers itself again.

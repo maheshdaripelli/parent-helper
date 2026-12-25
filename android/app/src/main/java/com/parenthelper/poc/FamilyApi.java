@@ -44,12 +44,14 @@ final class FamilyApi {
         String issued=result.getString("credential");
         if(!issued.matches("[0-9a-f]{48}\\.[0-9a-f]{64}"))throw new IOException("Invalid device registration.");
         prefs(c).edit().putString("credential",issued).putString("role",result.getString("role"))
-            .putString("name",result.getString("name")).apply();
+            .putString("name",result.getString("name")).remove("registered_push").apply();
     }
-    static void updatePush(Context c,String token) throws Exception{
-        if(!role(c).equals("parent")||credential(c).isEmpty())return;
-        if(token.equals(prefs(c).getString("registered_push","")))return;
+    /** True when the server was told. force: send even if this phone believes it already did. */
+    static boolean updatePush(Context c,String token,boolean force) throws Exception{
+        if(!role(c).equals("parent")||credential(c).isEmpty())return false;
+        if(!force&&token.equals(prefs(c).getString("registered_push","")))return false;
         call(c,"/push",obj("push",token));
         prefs(c).edit().putString("registered_push",token).apply();
+        return true;
     }
 }

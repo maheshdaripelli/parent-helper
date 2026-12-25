@@ -20,7 +20,7 @@ public final class FamilyPushService extends FirebaseMessagingService {
     }
     @Override public void onNewToken(String token){
         if(FamilyApi.role(this).equals("parent")){
-            try{FamilyApi.updatePush(this,token);}catch(Exception ignored){/* Refresh on the next local app launch. */}
+            try{FamilyApi.updatePush(this,token,false);}catch(Exception ignored){/* Refresh on the next local app launch. */}
         }
     }
     @Override public void onMessageReceived(RemoteMessage message){

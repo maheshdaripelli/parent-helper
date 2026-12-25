@@ -306,8 +306,15 @@ public final class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},5);return;
         }
-        if(!ScreenShareService.notificationsAvailable(this)){toast(t("Enable ParentHelper notifications before screen sharing."));return;}
+        if(!ScreenShareService.notificationsAvailable(this)){notificationSettings();return;}
         askConsent();
+    }
+    /** Android shows the permission question only once or twice; after that only Settings can turn it on. */
+    private void notificationSettings(){
+        toast(t("Enable ParentHelper notifications before screen sharing."));
+        try{startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()));}
+        catch(RuntimeException ignored){/* The message above says what to do. */}
     }
     /** The parent's one decision, as two big buttons. Android's own screen-sharing prompt still follows. */
     private void askConsent(){
@@ -347,7 +354,8 @@ public final class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int req,String[] names,int[] results){
         super.onRequestPermissionsResult(req,names,results);
-        if(req==5&&results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)startScreen();
+        if(req!=5||results.length==0)return;
+        if(results[0]==PackageManager.PERMISSION_GRANTED)startScreen();else notificationSettings();
     }
     private void openRemote(){
         if(isFinishing()||current==null||current.parent||!current.screen)return;
